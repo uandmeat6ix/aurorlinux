@@ -1,0 +1,10 @@
+/aurorlinux
+/aurorlinux-*
+reporte*.json
+reporte*.html
+remediar*.sh
+*.aurorlinux.bak
+informe*.txt
+base*.json
+.DS_Store
+/dist

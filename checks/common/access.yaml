@@ -1,0 +1,228 @@
+# Accounts, privileges and filesystem permissions (Linux + macOS).
+- id: ACC-001
+  title:
+    en: Non-root accounts with UID 0
+    es: Cuentas distintas de root con UID 0
+  description:
+    en: Any account with UID 0 is root. Extra UID 0 accounts are a classic backdoor.
+    es: Toda cuenta con UID 0 es root. Las cuentas UID 0 adicionales son una puerta trasera clásica.
+  check:
+    en: "Checking accounts with UID 0"
+    es: "Buscando cuentas con UID 0"
+  platforms: [linux, darwin]
+  severity: critical
+  category: accounts
+  source: {type: accounts, key: uid0}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1136.001, T1078.003]
+    note:
+      en: Typical persistence after compromise ("toor" or similar accounts).
+      es: Persistencia típica tras un compromiso (cuentas "toor" o similares).
+  compliance:
+    iso27001: [A.5.16, A.8.2]
+    nist80053: [AC-2, AC-6]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Investigate each listed account (possible compromise), then remove it or assign a unique UID.
+      es: Investiga cada cuenta listada (posible compromiso) y luego elimínala o asígnale un UID único.
+  references:
+    - {title: "passwd(5) man page", url: "https://man7.org/linux/man-pages/man5/passwd.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SUD-001
+  title:
+    en: Passwordless sudo to ALL commands
+    es: sudo sin contraseña para TODOS los comandos
+  description:
+    en: NOPASSWD ALL means any code running as that user (a malicious npm package, a browser exploit) instantly becomes root.
+    es: NOPASSWD ALL implica que cualquier código que corra como ese usuario (un paquete npm malicioso, un exploit del navegador) se vuelve root al instante.
+  check:
+    en: "Checking sudoers for NOPASSWD: ALL"
+    es: "Revisando sudoers (NOPASSWD: ALL)"
+  platforms: [linux, darwin]
+  severity: high
+  category: privileges
+  requires_root: true
+  source:
+    type: file
+    paths: [/etc/sudoers, /etc/sudoers.d/*, /private/etc/sudoers.d/*]
+    pattern: '^[^#\n]*NOPASSWD:\s*ALL\s*$'
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1548.003]
+    note:
+      en: '"sudo -n true && sudo su" is the first thing an attacker tries after landing a shell.'
+      es: '"sudo -n true && sudo su" es lo primero que prueba un atacante al obtener una shell.'
+  compliance:
+    iso27001: [A.8.2, A.8.5]
+    nist80053: [AC-6, IA-11]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Remove NOPASSWD or restrict it to specific, non-shell-escapable commands. Edit with visudo.
+      es: Elimina NOPASSWD o restríngelo a comandos específicos que no permitan escapar a una shell. Edita con visudo.
+  references:
+    - {title: "sudoers(5) manual", url: "https://www.sudo.ws/docs/man/sudoers.man/"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SUD-002
+  title:
+    en: sudo authentication disabled (!authenticate)
+    es: Autenticación de sudo deshabilitada (!authenticate)
+  check:
+    en: "Checking sudoers for !authenticate"
+    es: "Revisando sudoers (!authenticate)"
+  platforms: [linux, darwin]
+  severity: high
+  category: privileges
+  requires_root: true
+  source:
+    type: file
+    paths: [/etc/sudoers, /etc/sudoers.d/*, /private/etc/sudoers.d/*]
+    pattern: '^[^#\n]*!authenticate'
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1548.003]
+  compliance:
+    iso27001: [A.8.2, A.8.5]
+    nist80053: [IA-11]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Remove "!authenticate" from sudoers (visudo).
+      es: Elimina "!authenticate" de sudoers (visudo).
+  references:
+    - {title: "sudoers(5) manual", url: "https://www.sudo.ws/docs/man/sudoers.man/"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-001
+  title:
+    en: Abusable SUID binaries (GTFOBins)
+    es: Binarios SUID explotables (GTFOBins)
+  description:
+    en: These binaries run as root for any user and are documented to spawn shells or read/write arbitrary files.
+    es: Estos binarios se ejecutan como root para cualquier usuario y está documentado cómo usarlos para abrir shells o leer/escribir archivos arbitrarios.
+  check:
+    en: "Checking SUID binaries (GTFOBins)"
+    es: "Buscando binarios SUID (GTFOBins)"
+  platforms: [linux, darwin]
+  severity: critical
+  category: filesystem
+  source: {type: suid, key: gtfobins}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1548.001]
+    note:
+      en: "Example: SUID find → find . -exec /bin/sh -p \\; -quit gives a root shell."
+      es: "Ejemplo: find con SUID → find . -exec /bin/sh -p \\; -quit da una shell de root."
+  compliance:
+    iso27001: [A.8.2, A.8.9]
+    nist80053: [AC-6, CM-7]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Remove the setuid bit (chmod u-s <file>) unless there is a documented need.
+      es: Quita el bit setuid (chmod u-s <archivo>) salvo que exista una necesidad documentada.
+  references:
+    - {title: "GTFOBins: SUID", url: "https://gtfobins.github.io/#+suid"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-002
+  title:
+    en: World-writable files or directories in /etc
+    es: Archivos o directorios con escritura global en /etc
+  description:
+    en: Anyone can modify configuration read by root (cron, services, profiles).
+    es: Cualquiera puede modificar configuración que lee root (cron, servicios, perfiles).
+  check:
+    en: "Checking world-writable files in /etc"
+    es: "Buscando escritura global en /etc"
+  platforms: [linux, darwin]
+  severity: high
+  category: filesystem
+  source: {type: world_writable, path: /etc}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1053.003, T1543, T1574]
+    note:
+      en: A writable cron file, systemd unit or profile script is a direct path to code execution as root.
+      es: Un archivo de cron, unidad systemd o script de perfil escribible es un camino directo a ejecutar código como root.
+  compliance:
+    iso27001: [A.8.3, A.8.9]
+    nist80053: [AC-3, CM-6]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Remove the world-write bit (chmod o-w <path>) and review who changed it.
+      es: Quita el permiso de escritura global (chmod o-w <ruta>) y revisa quién lo cambió.
+  references:
+    - {title: "find(1): -perm (audit world-writable files)", url: "https://man7.org/linux/man-pages/man1/find.1.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-003
+  title:
+    en: /etc/passwd permissions too open
+    es: Permisos de /etc/passwd demasiado abiertos
+  check:
+    en: "Checking permissions of /etc/passwd"
+    es: "Revisando permisos de /etc/passwd"
+  platforms: [linux, darwin]
+  severity: high
+  category: filesystem
+  source: {type: file_stat, path: /etc/passwd, key: mode}
+  assert: {op: mode_max, value: "0644"}
+  offensive:
+    privesc: true
+    mitre: [T1136.001]
+    note:
+      en: If writable, adding "x::0:0::/root:/bin/bash" creates a passwordless root account.
+      es: Si es escribible, agregar "x::0:0::/root:/bin/bash" crea una cuenta root sin contraseña.
+  compliance:
+    iso27001: [A.8.3]
+    nist80053: [AC-3]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text:
+      en: chmod 644 /etc/passwd
+      es: chmod 644 /etc/passwd
+    script: chmod 644 /etc/passwd
+  references:
+    - {title: "passwd(5) man page", url: "https://man7.org/linux/man-pages/man5/passwd.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-004
+  title:
+    en: sudoers file permissions too open
+    es: Permisos del archivo sudoers demasiado abiertos
+  check:
+    en: "Checking permissions of /etc/sudoers"
+    es: "Revisando permisos de /etc/sudoers"
+  platforms: [linux, darwin]
+  severity: high
+  category: filesystem
+  source: {type: file_stat, path: /etc/sudoers, key: mode}
+  assert: {op: mode_max, value: "0440"}
+  offensive:
+    privesc: true
+    mitre: [T1548.003]
+  compliance:
+    iso27001: [A.8.3]
+    nist80053: [AC-3]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text:
+      en: chmod 440 /etc/sudoers
+      es: chmod 440 /etc/sudoers
+    script: chmod 440 /etc/sudoers
+  references:
+    - {title: "sudoers(5) manual", url: "https://www.sudo.ws/docs/man/sudoers.man/"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}

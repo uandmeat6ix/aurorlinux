@@ -1,0 +1,251 @@
+# Linux-only privilege-escalation enumeration.
+- id: PE-CAP-001
+  title:
+    en: Binaries with dangerous file capabilities
+    es: Binarios con capabilities de archivo peligrosas
+  description:
+    en: cap_setuid, cap_dac_read_search, cap_sys_admin and similar capabilities on a binary let any user who runs it act as root in that area.
+    es: cap_setuid, cap_dac_read_search, cap_sys_admin y similares en un binario permiten a cualquiera que lo ejecute actuar como root en ese ámbito.
+  check:
+    en: "Checking file capabilities"
+    es: "Revisando capabilities de archivos"
+  platforms: [linux]
+  severity: critical
+  category: privesc
+  source: {type: probe, key: capabilities}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1548]
+    note:
+      en: "Example: python3 = cap_setuid+ep ⇒ python3 -c 'import os; os.setuid(0); os.system(\"/bin/sh\")'"
+      es: "Ejemplo: python3 = cap_setuid+ep ⇒ python3 -c 'import os; os.setuid(0); os.system(\"/bin/sh\")'"
+  compliance:
+    iso27001: [A.8.2, A.8.9]
+    nist80053: [AC-6, CM-7]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Remove the capability (setcap -r <file>) unless strictly required, and never grant it to interpreters or shell-capable binaries.
+      es: Quita la capability (setcap -r <archivo>) salvo que sea estrictamente necesaria, y nunca la otorgues a intérpretes o binarios con escape a shell.
+  references:
+    - {title: "capabilities(7) man page", url: "https://man7.org/linux/man-pages/man7/capabilities.7.html"}
+    - {title: "GTFOBins: capabilities", url: "https://gtfobins.github.io/#+capabilities"}
+
+- id: PE-SYSD-001
+  title:
+    en: systemd units or binaries that can be hijacked
+    es: Unidades systemd o binarios que se pueden secuestrar
+  check:
+    en: "Checking systemd units and binaries"
+    es: "Analizando unidades systemd"
+  platforms: [linux]
+  severity: critical
+  category: privesc
+  source: {type: probe, key: systemd}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1543.002]
+    note:
+      en: Writable unit or ExecStart binary of a root service ⇒ code runs as root on next (re)start or boot.
+      es: Unidad o binario ExecStart escribible de un servicio de root ⇒ el código corre como root en el próximo (re)inicio o arranque.
+  compliance:
+    iso27001: [A.8.2, A.8.9]
+    nist80053: [CM-5, AC-3]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Units and the binaries they run must be root-owned and not writable by others; prefer running services as dedicated users (User=) with sandboxing (ProtectSystem, NoNewPrivileges).
+      es: Las unidades y los binarios que ejecutan deben ser de root y no escribibles por otros; ejecuta servicios con usuarios dedicados (User=) y sandboxing (ProtectSystem, NoNewPrivileges).
+  references:
+    - {title: "systemd.service", url: "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"}
+    - {title: "systemd.exec (User=, NoNewPrivileges=, ProtectSystem=)", url: "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"}
+
+- id: PE-PROC-001
+  title:
+    en: Root processes running modifiable binaries or scripts
+    es: Procesos de root que ejecutan binarios o scripts modificables
+  check:
+    en: "Checking binaries of root processes"
+    es: "Revisando procesos de root"
+  platforms: [linux]
+  severity: high
+  category: privesc
+  source: {type: probe, key: root_processes}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1574]
+  compliance:
+    iso27001: [A.8.2, A.8.9]
+    nist80053: [CM-5, AC-3]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Make the binary/script and its directory root-owned and non-writable by others, or run the process as an unprivileged dedicated user.
+      es: Haz que el binario/script y su directorio sean de root y no escribibles por otros, o ejecuta el proceso con un usuario dedicado sin privilegios.
+  references:
+    - {title: "proc(5): /proc/<pid>/cmdline, status", url: "https://man7.org/linux/man-pages/man5/proc.5.html"}
+
+- id: PE-NFS-001
+  title:
+    en: NFS export with no_root_squash
+    es: Export NFS con no_root_squash
+  check:
+    en: "Checking NFS exports (no_root_squash)"
+    es: "Revisando exports NFS"
+  platforms: [linux]
+  severity: high
+  category: privesc
+  source: {type: probe, key: nfs}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    lateral: true
+    mitre: [T1548.001]
+    note:
+      en: Root on any client can create a SUID root shell on the share and run it here.
+      es: Root en cualquier cliente puede crear una shell SUID de root en el recurso y ejecutarla aquí.
+  compliance:
+    iso27001: [A.8.20, A.8.3]
+    nist80053: [AC-3, CM-6]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Use root_squash (default) and restrict exports to specific hosts; add nosuid on client mounts.
+      es: Usa root_squash (por defecto) y restringe los exports a hosts específicos; agrega nosuid en los montajes cliente.
+  references:
+    - {title: "exports(5) man page", url: "https://man7.org/linux/man-pages/man5/exports.5.html"}
+
+- id: PE-GRP-001
+  title:
+    en: Membership in root-equivalent or sensitive groups
+    es: Pertenencia a grupos equivalentes a root o sensibles
+  description:
+    en: docker, lxd/lxc, libvirt, disk and microk8s are effectively root; shadow, adm and video expose hashes, logs or screens.
+    es: docker, lxd/lxc, libvirt, disk y microk8s equivalen a root; shadow, adm y video exponen hashes, logs o pantallas.
+  check:
+    en: "Checking privileged group memberships"
+    es: "Revisando grupos privilegiados"
+  platforms: [linux]
+  severity: high
+  category: privesc
+  source: {type: probe, key: groups}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1611, T1078.003]
+  compliance:
+    iso27001: [A.8.2, A.5.15]
+    nist80053: [AC-6, AC-2]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Treat these groups as root. Remove members who do not need them (gpasswd -d <user> <group>); use rootless Docker/Podman or sudo rules for specific tasks.
+      es: Trata estos grupos como root. Quita a quien no los necesite (gpasswd -d <usuario> <grupo>); usa Docker/Podman rootless o reglas sudo para tareas específicas.
+  references:
+    - {title: "Docker security (daemon attack surface)", url: "https://docs.docker.com/engine/security/"}
+    - {title: "Docker rootless mode", url: "https://docs.docker.com/engine/security/rootless/"}
+    - {title: "LXD security", url: "https://documentation.ubuntu.com/lxd/en/latest/explanation/security/"}
+
+- id: PE-SOCK-001
+  title:
+    en: Container runtime socket writable by unprivileged users
+    es: Socket del runtime de contenedores escribible por usuarios sin privilegios
+  check:
+    en: "Checking container runtime sockets"
+    es: "Revisando sockets de contenedores"
+  platforms: [linux]
+  severity: critical
+  category: privesc
+  source: {type: probe, key: runtime_sockets}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1610, T1611]
+  compliance:
+    iso27001: [A.8.2, A.8.3]
+    nist80053: [AC-3, AC-6]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Restore socket permissions (root:docker 660 for Docker) and keep only trusted members in the group, or switch to rootless mode.
+      es: Restaura los permisos del socket (root:docker 660 en Docker) y deja solo miembros de confianza en el grupo, o cambia a modo rootless.
+  references:
+    - {title: "Docker: Protect the Docker daemon socket", url: "https://docs.docker.com/engine/security/protect-access/"}
+    - {title: "Docker rootless mode", url: "https://docs.docker.com/engine/security/rootless/"}
+
+- id: PE-CVE-001
+  title:
+    en: Possible local privilege-escalation CVEs (version-based)
+    es: Posibles CVE de escalada local de privilegios (por versión)
+  description:
+    en: Kernel, sudo, polkit or glibc versions fall in the affected range of well-known local root exploits. Distributions backport fixes, so confirm each match with the vendor advisory.
+    es: Las versiones de kernel, sudo, polkit o glibc están en el rango afectado de exploits conocidos de root local. Las distribuciones aplican parches sin cambiar versión, así que confirma cada coincidencia con el aviso del proveedor.
+  check:
+    en: "Checking local privilege escalation CVEs"
+    es: "Buscando CVE de escalada local"
+  platforms: [linux]
+  severity: high
+  category: privesc
+  source: {type: probe, key: cve}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1068]
+    note:
+      en: AurorLinux never runs exploits; it only compares versions and preconditions.
+      es: AurorLinux nunca ejecuta exploits; solo compara versiones y precondiciones.
+  compliance:
+    iso27001: [A.8.8]
+    nist80053: [SI-2]
+    nistcsf: [ID.RA-01, PR.PS-02]
+  remediation:
+    text:
+      en: Apply vendor updates (apt full-upgrade / dnf upgrade) and reboot for kernel fixes; until then apply the documented mitigations (e.g. chmod 0755 /usr/bin/pkexec for PwnKit, disable unprivileged user namespaces for nf_tables).
+      es: Aplica las actualizaciones del proveedor (apt full-upgrade / dnf upgrade) y reinicia para los parches de kernel; mientras tanto aplica las mitigaciones documentadas (p. ej. chmod 0755 /usr/bin/pkexec para PwnKit, deshabilitar user namespaces sin privilegios para nf_tables).
+  references:
+    - {title: "NVD CVE-2016-5195 (Dirty COW)", url: "https://nvd.nist.gov/vuln/detail/CVE-2016-5195"}
+    - {title: "NVD CVE-2022-0847 (Dirty Pipe)", url: "https://nvd.nist.gov/vuln/detail/CVE-2022-0847"}
+    - {title: "NVD CVE-2024-1086 (nf_tables)", url: "https://nvd.nist.gov/vuln/detail/CVE-2024-1086"}
+    - {title: "NVD CVE-2021-4034 (PwnKit)", url: "https://nvd.nist.gov/vuln/detail/CVE-2021-4034"}
+    - {title: "NVD CVE-2021-3156 (Baron Samedit)", url: "https://nvd.nist.gov/vuln/detail/CVE-2021-3156"}
+    - {title: "NVD CVE-2023-22809 (sudoedit)", url: "https://nvd.nist.gov/vuln/detail/CVE-2023-22809"}
+    - {title: "NVD CVE-2019-14287 (sudo runas)", url: "https://nvd.nist.gov/vuln/detail/CVE-2019-14287"}
+    - {title: "NVD CVE-2023-4911 (Looney Tunables)", url: "https://nvd.nist.gov/vuln/detail/CVE-2023-4911"}
+    - {title: "Sudo security advisories", url: "https://www.sudo.ws/security/advisories/"}
+
+- id: PE-CTR-001
+  title:
+    en: Container escape vectors
+    es: Vectores de escape del contenedor
+  description:
+    en: Running inside a container that is privileged, has dangerous capabilities, a runtime socket, host disks or writable cgroup/core_pattern, or a readable Kubernetes token.
+    es: Ejecución dentro de un contenedor privilegiado, con capabilities peligrosas, socket del runtime, discos del host o cgroup/core_pattern escribibles, o un token de Kubernetes legible.
+  check:
+    en: "Checking container escape vectors"
+    es: "Buscando escapes de contenedor"
+  platforms: [linux]
+  severity: critical
+  category: privesc
+  source: {type: probe, key: container}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    lateral: true
+    mitre: [T1611, T1610, T1613]
+  compliance:
+    iso27001: [A.8.2, A.8.22]
+    nist80053: [SC-39, AC-6]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Do not run privileged containers or mount the runtime socket/host disks; drop all capabilities and add only what is needed, keep seccomp/AppArmor, use user namespaces and least-privilege service accounts.
+      es: No ejecutes contenedores privilegiados ni montes el socket del runtime o discos del host; elimina todas las capabilities y agrega solo las necesarias, mantén seccomp/AppArmor, usa user namespaces y service accounts de mínimo privilegio.
+  references:
+    - {title: "Docker security", url: "https://docs.docker.com/engine/security/"}
+    - {title: "Docker: isolate containers with a user namespace", url: "https://docs.docker.com/engine/security/userns-remap/"}
+    - {title: "Kubernetes Pod Security Standards", url: "https://kubernetes.io/docs/concepts/security/pod-security-standards/"}
+    - {title: "Kubernetes service accounts", url: "https://kubernetes.io/docs/concepts/security/service-accounts/"}

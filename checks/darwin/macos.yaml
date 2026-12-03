@@ -1,0 +1,326 @@
+# macOS platform security.
+- id: MAC-001
+  title:
+    en: System Integrity Protection (SIP) disabled
+    es: System Integrity Protection (SIP) deshabilitado
+  check:
+    en: "Checking System Integrity Protection"
+    es: "Revisando System Integrity Protection"
+  platforms: [darwin]
+  severity: high
+  category: platform
+  source: {type: command, cmd: [csrutil, status], pattern: 'status:\s*(\w+)'}
+  assert: {op: equals, value: enabled, missing: fail}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1553, T1014]
+    note:
+      en: Without SIP, root can tamper with system binaries and kernel extensions (rootkit-level persistence).
+      es: Sin SIP, root puede alterar binarios del sistema y extensiones del kernel (persistencia a nivel rootkit).
+  compliance:
+    iso27001: [A.8.7, A.8.9]
+    nist80053: [SI-7, CM-5]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Boot into Recovery and run "csrutil enable".
+      es: Arranca en modo Recuperación y ejecuta "csrutil enable".
+  references:
+    - {title: "Apple: About System Integrity Protection", url: "https://support.apple.com/en-us/102149"}
+    - {title: "Apple Platform Security: SIP", url: "https://support.apple.com/guide/security/system-integrity-protection-secb7ea06b49/web"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-002
+  title:
+    en: FileVault disk encryption off
+    es: Cifrado de disco FileVault desactivado
+  check:
+    en: "Checking FileVault"
+    es: "Revisando FileVault"
+  platforms: [darwin]
+  severity: high
+  category: encryption
+  source: {type: command, cmd: [fdesetup, status], pattern: 'FileVault is (On|Off)'}
+  assert: {op: equals, value: "On", missing: fail}
+  offensive:
+    mitre: [T1005, T1200]
+    note:
+      en: A lost or stolen laptop exposes all data and cached credentials.
+      es: Un portátil perdido o robado expone todos los datos y las credenciales en caché.
+  compliance:
+    iso27001: [A.8.1, A.8.24]
+    nist80053: [SC-28]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text:
+      en: Enable FileVault in System Settings › Privacy & Security, or "sudo fdesetup enable". Escrow the recovery key in your MDM.
+      es: Activa FileVault en Ajustes del Sistema › Privacidad y seguridad, o con "sudo fdesetup enable". Custodia la clave de recuperación en tu MDM.
+  references:
+    - {title: "Apple: Protect data on your Mac with FileVault", url: "https://support.apple.com/guide/mac-help/protect-data-on-your-mac-with-filevault-mh11785/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-003
+  title:
+    en: Gatekeeper disabled
+    es: Gatekeeper deshabilitado
+  check:
+    en: "Checking Gatekeeper"
+    es: "Revisando Gatekeeper"
+  platforms: [darwin]
+  severity: high
+  category: platform
+  source: {type: command, cmd: [spctl, --status]}
+  assert: {op: regex, value: 'assessments enabled', missing: fail}
+  offensive:
+    mitre: [T1553.001, T1204.002]
+    note:
+      en: Unsigned/un-notarized malware runs without any warning.
+      es: El malware sin firma ni notarización se ejecuta sin ninguna advertencia.
+  compliance:
+    iso27001: [A.8.7]
+    nist80053: [SI-3, CM-14]
+    nistcsf: [PR.PS-05]
+  remediation:
+    text: {en: sudo spctl --master-enable, es: sudo spctl --master-enable}
+    script: spctl --master-enable
+  references:
+    - {title: "Apple Platform Security: Gatekeeper and runtime protection", url: "https://support.apple.com/guide/security/gatekeeper-and-runtime-protection-sec5599b66df/web"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-004
+  title:
+    en: Application firewall disabled
+    es: Firewall de aplicaciones deshabilitado
+  check:
+    en: "Checking application firewall"
+    es: "Revisando firewall de aplicaciones"
+  platforms: [darwin]
+  severity: medium
+  category: network
+  source: {type: command, cmd: [/usr/libexec/ApplicationFirewall/socketfilterfw, --getglobalstate]}
+  assert: {op: regex, value: '(?i)enabled|state = [12]', missing: fail}
+  offensive:
+    lateral: true
+    mitre: [T1562.004]
+  compliance:
+    iso27001: [A.8.20]
+    nist80053: [SC-7]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text: {en: Enable the firewall in System Settings › Network › Firewall, es: Activa el firewall en Ajustes del Sistema › Red › Firewall}
+    script: /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+  references:
+    - {title: "Apple: Block connections to your Mac with a firewall", url: "https://support.apple.com/guide/mac-help/block-connections-to-your-mac-with-a-firewall-mh34041/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-005
+  title:
+    en: Firewall stealth mode disabled
+    es: Modo sigiloso del firewall deshabilitado
+  check:
+    en: "Checking firewall stealth mode"
+    es: "Revisando modo sigiloso del firewall"
+  platforms: [darwin]
+  severity: low
+  category: network
+  source: {type: command, cmd: [/usr/libexec/ApplicationFirewall/socketfilterfw, --getstealthmode]}
+  assert: {op: regex, value: '(?i)(stealth mode )?(enabled|is on)', missing: fail}
+  offensive:
+    mitre: [T1046]
+  compliance:
+    iso27001: [A.8.20]
+    nist80053: [SC-7]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text: {en: Enable stealth mode, es: Activa el modo sigiloso}
+    script: /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on
+  references:
+    - {title: "Apple: Block connections to your Mac with a firewall", url: "https://support.apple.com/guide/mac-help/block-connections-to-your-mac-with-a-firewall-mh34041/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-006
+  title:
+    en: Remote Login (SSH) exposed on all interfaces
+    es: Inicio de sesión remoto (SSH) expuesto en todas las interfaces
+  check:
+    en: "Checking Remote Login (SSH) exposure"
+    es: "Revisando Inicio de sesión remoto (SSH)"
+  platforms: [darwin]
+  severity: medium
+  category: network
+  source: {type: listening}
+  assert: {op: none_match, value: '^ALL:22$'}
+  offensive:
+    lateral: true
+    mitre: [T1021.004]
+  compliance:
+    iso27001: [A.8.20]
+    nist80053: [CM-7, AC-17]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Disable Remote Login in System Settings › General › Sharing if not needed, or restrict it to specific users.
+      es: Desactiva Inicio de sesión remoto en Ajustes del Sistema › General › Compartir si no se necesita, o restríngelo a usuarios específicos.
+  references:
+    - {title: "Apple: Allow a remote computer to access your Mac", url: "https://support.apple.com/guide/mac-help/allow-a-remote-computer-to-access-your-mac-mchlp1066/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-007
+  title:
+    en: Screen Sharing / Remote Management exposed
+    es: Compartir pantalla / Gestión remota expuestos
+  check:
+    en: "Checking Screen Sharing / Remote Management"
+    es: "Revisando Compartir pantalla"
+  platforms: [darwin]
+  severity: high
+  category: network
+  source: {type: listening}
+  assert: {op: none_match, value: '^ALL:(5900|3283)$'}
+  offensive:
+    lateral: true
+    mitre: [T1021.005]
+    note:
+      en: VNC/ARD are frequently brute-forced and give full interactive control.
+      es: VNC/ARD sufren fuerza bruta con frecuencia y dan control interactivo total.
+  compliance:
+    iso27001: [A.8.20]
+    nist80053: [CM-7, AC-17]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Disable Screen Sharing and Remote Management in System Settings › General › Sharing.
+      es: Desactiva Compartir pantalla y Gestión remota en Ajustes del Sistema › General › Compartir.
+  references:
+    - {title: "Apple: Turn screen sharing on or off", url: "https://support.apple.com/guide/mac-help/turn-screen-sharing-on-or-off-mh11848/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-008
+  title:
+    en: File sharing (SMB/AFP) exposed
+    es: Compartir archivos (SMB/AFP) expuesto
+  check:
+    en: "Checking file sharing (SMB/AFP)"
+    es: "Revisando Compartir archivos (SMB/AFP)"
+  platforms: [darwin]
+  severity: medium
+  category: network
+  source: {type: listening}
+  assert: {op: none_match, value: '^ALL:(445|548)$'}
+  offensive:
+    lateral: true
+    mitre: [T1021.002]
+  compliance:
+    iso27001: [A.8.20]
+    nist80053: [CM-7]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Disable File Sharing in System Settings › General › Sharing if not needed.
+      es: Desactiva Compartir archivos en Ajustes del Sistema › General › Compartir si no se necesita.
+  references:
+    - {title: "Apple: Set up file sharing on Mac", url: "https://support.apple.com/guide/mac-help/set-up-file-sharing-on-mac-mh17131/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-009
+  title:
+    en: Automatic login enabled
+    es: Inicio de sesión automático habilitado
+  check:
+    en: "Checking automatic login"
+    es: "Revisando inicio de sesión automático"
+  platforms: [darwin]
+  severity: high
+  category: accounts
+  source: {type: defaults, domain: /Library/Preferences/com.apple.loginwindow, key: autoLoginUser}
+  assert: {op: not_exists}
+  offensive:
+    mitre: [T1078]
+    note:
+      en: Physical access = logged-in session; the kcpassword file stores a reversibly encoded password.
+      es: Acceso físico = sesión iniciada; el archivo kcpassword guarda la contraseña con una codificación reversible.
+  compliance:
+    iso27001: [A.8.5]
+    nist80053: [IA-2]
+    nistcsf: [PR.AA-03]
+  remediation:
+    text: {en: sudo defaults delete /Library/Preferences/com.apple.loginwindow autoLoginUser, es: sudo defaults delete /Library/Preferences/com.apple.loginwindow autoLoginUser}
+    script: defaults delete /Library/Preferences/com.apple.loginwindow autoLoginUser; rm -f /etc/kcpassword
+  references:
+    - {title: "Apple: Users & Groups settings on Mac", url: "https://support.apple.com/guide/mac-help/set-up-users-guests-and-groups-mtusr001/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-010
+  title:
+    en: Guest account enabled
+    es: Cuenta de invitado habilitada
+  check:
+    en: "Checking guest account"
+    es: "Revisando cuenta de invitado"
+  platforms: [darwin]
+  severity: medium
+  category: accounts
+  source: {type: defaults, domain: /Library/Preferences/com.apple.loginwindow, key: GuestEnabled}
+  assert: {op: equals, value: "0", missing: pass}
+  offensive:
+    mitre: [T1078.001]
+  compliance:
+    iso27001: [A.5.16, A.8.5]
+    nist80053: [AC-2]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text: {en: Disable the guest user, es: Deshabilita el usuario invitado}
+    script: defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false
+  references:
+    - {title: "Apple: Users & Groups settings on Mac", url: "https://support.apple.com/guide/mac-help/set-up-users-guests-and-groups-mtusr001/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-011
+  title:
+    en: Automatic security responses / critical updates disabled
+    es: Respuestas de seguridad / actualizaciones críticas automáticas deshabilitadas
+  check:
+    en: "Checking automatic security responses"
+    es: "Revisando respuestas de seguridad"
+  platforms: [darwin]
+  severity: medium
+  category: patching
+  source: {type: defaults, domain: /Library/Preferences/com.apple.SoftwareUpdate, key: CriticalUpdateInstall}
+  assert: {op: equals, value: "1", missing: pass}
+  offensive:
+    privesc: true
+    mitre: [T1068]
+  compliance:
+    iso27001: [A.8.8]
+    nist80053: [SI-2]
+    nistcsf: [PR.PS-02]
+  remediation:
+    text: {en: Enable "Install Security Responses and system files", es: Activa "Instalar respuestas de seguridad y archivos del sistema"}
+    script: defaults write /Library/Preferences/com.apple.SoftwareUpdate CriticalUpdateInstall -bool true
+  references:
+    - {title: "Apple: Background Security Improvements (Rapid Security Responses)", url: "https://support.apple.com/guide/deployment/rapid-security-responses-dep93ff7ea78/web"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}
+
+- id: MAC-012
+  title:
+    en: Automatic macOS updates disabled
+    es: Actualizaciones automáticas de macOS deshabilitadas
+  check:
+    en: "Checking automatic macOS updates"
+    es: "Revisando actualizaciones de macOS"
+  platforms: [darwin]
+  severity: low
+  category: patching
+  source: {type: defaults, domain: /Library/Preferences/com.apple.SoftwareUpdate, key: AutomaticallyInstallMacOSUpdates}
+  assert: {op: equals, value: "1", missing: fail}
+  compliance:
+    iso27001: [A.8.8]
+    nist80053: [SI-2]
+    nistcsf: [PR.PS-02]
+  remediation:
+    text: {en: Enable automatic macOS updates in System Settings › General › Software Update, es: Activa las actualizaciones automáticas en Ajustes del Sistema › General › Actualización de software}
+    script: defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates -bool true
+  references:
+    - {title: "Apple: Keep your Mac up to date", url: "https://support.apple.com/guide/mac-help/keep-your-mac-up-to-date-mchlpx1065/mac"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}

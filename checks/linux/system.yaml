@@ -1,0 +1,183 @@
+# Linux accounts, logging, firewall and filesystem.
+- id: ACC-002
+  title:
+    en: Accounts with empty password
+    es: Cuentas con contraseña vacía
+  check:
+    en: "Checking accounts without password"
+    es: "Buscando cuentas sin contraseña"
+  platforms: [linux]
+  severity: critical
+  category: accounts
+  requires_root: true
+  source: {type: accounts, key: empty_password}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    lateral: true
+    mitre: [T1078.003]
+    note:
+      en: "su <user> with no password; combined with SSH-003 it is a remote login."
+      es: "su <usuario> sin contraseña; combinado con SSH-003 es un acceso remoto."
+  compliance:
+    iso27001: [A.5.17]
+    nist80053: [IA-5]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text:
+      en: Lock the account (passwd -l <user>) or set a strong password.
+      es: Bloquea la cuenta (passwd -l <usuario>) o asígnale una contraseña robusta.
+  references:
+    - {title: "shadow(5) man page", url: "https://man7.org/linux/man-pages/man5/shadow.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-005
+  title:
+    en: /etc/shadow permissions too open
+    es: Permisos de /etc/shadow demasiado abiertos
+  check:
+    en: "Checking permissions of /etc/shadow"
+    es: "Revisando permisos de /etc/shadow"
+  platforms: [linux]
+  severity: critical
+  category: filesystem
+  source: {type: file_stat, path: /etc/shadow, key: mode}
+  assert: {op: mode_max, value: "0640"}
+  offensive:
+    privesc: true
+    mitre: [T1003.008]
+    note:
+      en: Readable hashes can be cracked offline (hashcat -m 1800).
+      es: Los hashes legibles se pueden crackear offline (hashcat -m 1800).
+  compliance:
+    iso27001: [A.5.17, A.8.3]
+    nist80053: [AC-3, IA-5]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text: {en: chmod 640 /etc/shadow (owner root), es: chmod 640 /etc/shadow (propietario root)}
+    script: chmod 640 /etc/shadow && chown root:$(getent group shadow >/dev/null && echo shadow || echo root) /etc/shadow
+  references:
+    - {title: "shadow(5) man page", url: "https://man7.org/linux/man-pages/man5/shadow.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-006
+  title:
+    en: /tmp is not mounted with noexec
+    es: /tmp no está montado con noexec
+  description:
+    en: Attackers commonly drop and execute payloads from /tmp.
+    es: Los atacantes suelen dejar y ejecutar payloads desde /tmp.
+  check:
+    en: "Checking /tmp mount options (noexec)"
+    es: "Revisando montaje de /tmp (noexec)"
+  platforms: [linux]
+  severity: low
+  category: filesystem
+  source: {type: command, cmd: [findmnt, -n, -o, OPTIONS, /tmp]}
+  assert: {op: regex, value: '(^|,)noexec(,|$)', missing: fail}
+  offensive:
+    mitre: [T1059]
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [CM-7]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Mount /tmp as a separate tmpfs with nodev,nosuid,noexec (e.g. systemctl enable tmp.mount + options in /etc/fstab).
+      es: Monta /tmp como tmpfs separado con nodev,nosuid,noexec (p. ej. systemctl enable tmp.mount + opciones en /etc/fstab).
+  references:
+    - {title: "mount(8): noexec, nosuid, nodev", url: "https://man7.org/linux/man-pages/man8/mount.8.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: LOG-001
+  title:
+    en: auditd is not running
+    es: auditd no está en ejecución
+  check:
+    en: "Checking auditd status"
+    es: "Revisando estado de auditd"
+  platforms: [linux]
+  severity: medium
+  category: logging
+  source: {type: command, cmd: [systemctl, is-active, auditd]}
+  assert: {op: equals, value: active, missing: fail}
+  offensive:
+    mitre: [T1562.012]
+    note:
+      en: Without auditd, privilege escalation and persistence leave almost no forensic trail.
+      es: Sin auditd, la escalada de privilegios y la persistencia casi no dejan rastro forense.
+  compliance:
+    iso27001: [A.8.15, A.8.16]
+    nist80053: [AU-2, AU-12]
+    nistcsf: [DE.CM-01]
+  remediation:
+    text:
+      en: Install and enable auditd (apt install auditd / dnf install audit; systemctl enable --now auditd).
+      es: Instala y habilita auditd (apt install auditd / dnf install audit; systemctl enable --now auditd).
+  references:
+    - {title: "auditd(8) man page", url: "https://man7.org/linux/man-pages/man8/auditd.8.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FW-001
+  title:
+    en: No active host firewall
+    es: No hay firewall de host activo
+  check:
+    en: "Checking host firewall"
+    es: "Revisando firewall del equipo"
+  platforms: [linux]
+  severity: high
+  category: network
+  requires_root: true
+  source:
+    type: command
+    cmd: [sh, -c, "(ufw status 2>/dev/null | grep -qi 'status: active' && echo active) || (firewall-cmd --state 2>/dev/null | grep -q running && echo active) || (nft list ruleset 2>/dev/null | grep -q 'hook input' && echo active) || (iptables -S INPUT 2>/dev/null | grep -qE '^-P INPUT (DROP|REJECT)|^-A INPUT' && echo active) || echo inactive"]
+  assert: {op: equals, value: active}
+  offensive:
+    lateral: true
+    mitre: [T1562.004, T1021]
+  compliance:
+    iso27001: [A.8.20, A.8.22]
+    nist80053: [SC-7]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text:
+      en: Enable ufw/firewalld/nftables with a default-deny inbound policy and only the required ports.
+      es: Habilita ufw/firewalld/nftables con política de entrada denegada por defecto y solo los puertos necesarios.
+  references:
+    - {title: "ufw(8) man page", url: "https://manpages.ubuntu.com/manpages/noble/man8/ufw.8.html"}
+    - {title: "nftables wiki", url: "https://wiki.nftables.org/wiki-nftables/index.php/Main_Page"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: PKG-001
+  title:
+    en: Automatic security updates not configured
+    es: Actualizaciones automáticas de seguridad no configuradas
+  check:
+    en: "Checking automatic security updates"
+    es: "Revisando actualizaciones automáticas"
+  platforms: [linux]
+  severity: medium
+  category: patching
+  source:
+    type: command
+    cmd: [sh, -c, "(systemctl is-enabled unattended-upgrades 2>/dev/null | grep -q enabled && echo enabled) || (systemctl is-enabled dnf-automatic.timer 2>/dev/null | grep -q enabled && echo enabled) || (systemctl is-enabled dnf-automatic-install.timer 2>/dev/null | grep -q enabled && echo enabled) || echo disabled"]
+  assert: {op: equals, value: enabled}
+  offensive:
+    privesc: true
+    mitre: [T1068, T1190]
+    note:
+      en: Unpatched kernels and sudo/polkit are the most common local root vectors (e.g. PwnKit, Baron Samedit).
+      es: Los kernels y sudo/polkit sin parchar son los vectores más comunes para obtener root local (p. ej. PwnKit, Baron Samedit).
+  compliance:
+    iso27001: [A.8.8]
+    nist80053: [SI-2]
+    nistcsf: [ID.RA-01, PR.PS-02]
+  remediation:
+    text:
+      en: "Debian/Ubuntu: apt install unattended-upgrades && dpkg-reconfigure -plow unattended-upgrades. RHEL: dnf install dnf-automatic && systemctl enable --now dnf-automatic-install.timer"
+      es: "Debian/Ubuntu: apt install unattended-upgrades && dpkg-reconfigure -plow unattended-upgrades. RHEL: dnf install dnf-automatic && systemctl enable --now dnf-automatic-install.timer"
+  references:
+    - {title: "Debian: UnattendedUpgrades", url: "https://wiki.debian.org/UnattendedUpgrades"}
+    - {title: "dnf-automatic", url: "https://dnf.readthedocs.io/en/latest/automatic.html"}
+    - {title: "Example: PwnKit CVE-2021-4034 (local root via unpatched polkit)", url: "https://nvd.nist.gov/vuln/detail/CVE-2021-4034"}

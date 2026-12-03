@@ -1,0 +1,271 @@
+# Linux kernel hardening via sysctl.
+- id: KRN-001
+  title:
+    en: ASLR not fully enabled
+    es: ASLR no está completamente habilitado
+  check:
+    en: "kernel.randomize_va_space (exp: 2)"
+    es: "kernel.randomize_va_space (esp: 2)"
+  platforms: [linux]
+  severity: high
+  category: kernel
+  source: {type: sysctl, key: kernel.randomize_va_space}
+  assert: {op: equals, value: "2"}
+  offensive:
+    privesc: true
+    mitre: [T1068]
+    note:
+      en: Without full ASLR, memory-corruption exploits against local SUID binaries and services become far more reliable.
+      es: Sin ASLR completo, los exploits de corrupción de memoria contra binarios SUID y servicios locales son mucho más fiables.
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [SI-16, CM-6]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text: {en: Set kernel.randomize_va_space = 2, es: Configura kernel.randomize_va_space = 2}
+    script: set_sysctl kernel.randomize_va_space 2
+  references:
+    - {title: "kernel.randomize_va_space", url: "https://docs.kernel.org/admin-guide/sysctl/kernel.html#randomize-va-space"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: KRN-002
+  title:
+    en: Symlink protection disabled
+    es: Protección de enlaces simbólicos deshabilitada
+  check:
+    en: "fs.protected_symlinks (exp: 1)"
+    es: "fs.protected_symlinks (esp: 1)"
+  platforms: [linux]
+  severity: medium
+  category: kernel
+  source: {type: sysctl, key: fs.protected_symlinks}
+  assert: {op: equals, value: "1"}
+  offensive:
+    privesc: true
+    mitre: [T1068]
+    note:
+      en: Enables /tmp symlink race attacks against root-owned processes.
+      es: Habilita ataques de carrera con enlaces simbólicos en /tmp contra procesos de root.
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [CM-6]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text: {en: Set fs.protected_symlinks = 1, es: Configura fs.protected_symlinks = 1}
+    script: set_sysctl fs.protected_symlinks 1
+  references:
+    - {title: "fs.protected_symlinks", url: "https://docs.kernel.org/admin-guide/sysctl/fs.html#protected-symlinks"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: KRN-003
+  title:
+    en: Hardlink protection disabled
+    es: Protección de enlaces duros deshabilitada
+  check:
+    en: "fs.protected_hardlinks (exp: 1)"
+    es: "fs.protected_hardlinks (esp: 1)"
+  platforms: [linux]
+  severity: medium
+  category: kernel
+  source: {type: sysctl, key: fs.protected_hardlinks}
+  assert: {op: equals, value: "1"}
+  offensive:
+    privesc: true
+    mitre: [T1068]
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [CM-6]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text: {en: Set fs.protected_hardlinks = 1, es: Configura fs.protected_hardlinks = 1}
+    script: set_sysctl fs.protected_hardlinks 1
+  references:
+    - {title: "fs.protected_hardlinks", url: "https://docs.kernel.org/admin-guide/sysctl/fs.html#protected-hardlinks"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: KRN-004
+  title:
+    en: Kernel pointers exposed to unprivileged users
+    es: Punteros del kernel expuestos a usuarios sin privilegios
+  check:
+    en: "kernel.kptr_restrict (exp: >=1)"
+    es: "kernel.kptr_restrict (esp: >=1)"
+  platforms: [linux]
+  severity: low
+  category: kernel
+  source: {type: sysctl, key: kernel.kptr_restrict}
+  assert: {op: gte, value: "1"}
+  offensive:
+    privesc: true
+    mitre: [T1068]
+    note:
+      en: Leaked kernel addresses defeat KASLR in kernel exploits.
+      es: Las direcciones del kernel filtradas anulan KASLR en exploits de kernel.
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [SI-16]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text: {en: Set kernel.kptr_restrict = 1 (or 2), es: Configura kernel.kptr_restrict = 1 (o 2)}
+    script: set_sysctl kernel.kptr_restrict 1
+  references:
+    - {title: "kernel.kptr_restrict", url: "https://docs.kernel.org/admin-guide/sysctl/kernel.html#kptr-restrict"}
+
+- id: KRN-005
+  title:
+    en: dmesg readable by unprivileged users
+    es: dmesg legible por usuarios sin privilegios
+  check:
+    en: "kernel.dmesg_restrict (exp: 1)"
+    es: "kernel.dmesg_restrict (esp: 1)"
+  platforms: [linux]
+  severity: low
+  category: kernel
+  source: {type: sysctl, key: kernel.dmesg_restrict}
+  assert: {op: equals, value: "1"}
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [SI-11]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text: {en: Set kernel.dmesg_restrict = 1, es: Configura kernel.dmesg_restrict = 1}
+    script: set_sysctl kernel.dmesg_restrict 1
+  references:
+    - {title: "kernel.dmesg_restrict", url: "https://docs.kernel.org/admin-guide/sysctl/kernel.html#dmesg-restrict"}
+
+- id: KRN-006
+  title:
+    en: ptrace not restricted (credential theft from process memory)
+    es: ptrace sin restricción (robo de credenciales desde la memoria de procesos)
+  check:
+    en: "kernel.yama.ptrace_scope (exp: >=1)"
+    es: "kernel.yama.ptrace_scope (esp: >=1)"
+  platforms: [linux]
+  severity: medium
+  category: kernel
+  source: {type: sysctl, key: kernel.yama.ptrace_scope}
+  assert: {op: gte, value: "1", missing: skip}
+  offensive:
+    privesc: true
+    lateral: true
+    mitre: [T1055.008, T1003]
+    note:
+      en: A compromised user can attach to their own ssh-agent, sudo or browser processes and steal secrets.
+      es: Un usuario comprometido puede engancharse a sus propios procesos de ssh-agent, sudo o navegador y robar secretos.
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [SI-16, AC-6]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text: {en: Set kernel.yama.ptrace_scope = 1 (2 on servers), es: Configura kernel.yama.ptrace_scope = 1 (2 en servidores)}
+    script: set_sysctl kernel.yama.ptrace_scope 1
+  references:
+    - {title: "Yama LSM: ptrace_scope", url: "https://docs.kernel.org/admin-guide/LSM/Yama.html"}
+
+- id: KRN-007
+  title:
+    en: Unprivileged eBPF allowed
+    es: eBPF sin privilegios permitido
+  check:
+    en: "kernel.unprivileged_bpf_disabled (exp: >=1)"
+    es: "kernel.unprivileged_bpf_disabled (esp: >=1)"
+  platforms: [linux]
+  severity: medium
+  category: kernel
+  source: {type: sysctl, key: kernel.unprivileged_bpf_disabled}
+  assert: {op: gte, value: "1"}
+  offensive:
+    privesc: true
+    mitre: [T1068]
+    note:
+      en: Unprivileged eBPF has been the entry point for several local root kernel exploits.
+      es: eBPF sin privilegios ha sido la puerta de entrada de varios exploits de kernel para obtener root local.
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [CM-7]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text: {en: Set kernel.unprivileged_bpf_disabled = 1, es: Configura kernel.unprivileged_bpf_disabled = 1}
+    script: set_sysctl kernel.unprivileged_bpf_disabled 1
+  references:
+    - {title: "kernel.unprivileged_bpf_disabled", url: "https://docs.kernel.org/admin-guide/sysctl/kernel.html#unprivileged-bpf-disabled"}
+
+- id: KRN-008
+  title:
+    en: IP forwarding enabled
+    es: Reenvío IP habilitado
+  description:
+    en: Expected on routers and container hosts; otherwise a compromised host can route traffic between networks.
+    es: Es esperado en routers y hosts de contenedores; si no, un equipo comprometido puede enrutar tráfico entre redes.
+  check:
+    en: "net.ipv4.ip_forward (exp: 0)"
+    es: "net.ipv4.ip_forward (esp: 0)"
+  platforms: [linux]
+  severity: low
+  category: network
+  source: {type: sysctl, key: net.ipv4.ip_forward}
+  assert: {op: equals, value: "0"}
+  offensive:
+    lateral: true
+    mitre: [T1090]
+  compliance:
+    iso27001: [A.8.20, A.8.22]
+    nist80053: [SC-7]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text: {en: Set net.ipv4.ip_forward = 0 if this host is not a router or container host, es: Configura net.ipv4.ip_forward = 0 si este equipo no es router ni host de contenedores}
+  references:
+    - {title: "Linux kernel docs: IP sysctl", url: "https://docs.kernel.org/networking/ip-sysctl.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: KRN-009
+  title:
+    en: ICMP redirects accepted
+    es: Se aceptan redirecciones ICMP
+  check:
+    en: "net.ipv4.conf.all.accept_redirects (exp: 0)"
+    es: "net.ipv4.conf.all.accept_redirects (esp: 0)"
+  platforms: [linux]
+  severity: low
+  category: network
+  source: {type: sysctl, key: net.ipv4.conf.all.accept_redirects}
+  assert: {op: equals, value: "0"}
+  offensive:
+    lateral: true
+    mitre: [T1557]
+    note:
+      en: Allows a LAN attacker to reroute this host's traffic (man-in-the-middle).
+      es: Permite a un atacante en la LAN desviar el tráfico de este equipo (man-in-the-middle).
+  compliance:
+    iso27001: [A.8.20]
+    nist80053: [SC-7]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text: {en: Set net.ipv4.conf.all.accept_redirects = 0, es: Configura net.ipv4.conf.all.accept_redirects = 0}
+    script: set_sysctl net.ipv4.conf.all.accept_redirects 0
+  references:
+    - {title: "Linux kernel docs: IP sysctl", url: "https://docs.kernel.org/networking/ip-sysctl.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: KRN-010
+  title:
+    en: TCP SYN cookies disabled
+    es: TCP SYN cookies deshabilitadas
+  check:
+    en: "net.ipv4.tcp_syncookies (exp: 1)"
+    es: "net.ipv4.tcp_syncookies (esp: 1)"
+  platforms: [linux]
+  severity: low
+  category: network
+  source: {type: sysctl, key: net.ipv4.tcp_syncookies}
+  assert: {op: equals, value: "1"}
+  compliance:
+    iso27001: [A.8.20]
+    nist80053: [SC-5]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text: {en: Set net.ipv4.tcp_syncookies = 1, es: Configura net.ipv4.tcp_syncookies = 1}
+    script: set_sysctl net.ipv4.tcp_syncookies 1
+  references:
+    - {title: "Linux kernel docs: IP sysctl", url: "https://docs.kernel.org/networking/ip-sysctl.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}

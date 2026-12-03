@@ -1,0 +1,282 @@
+# Privilege-escalation enumeration (linPEAS side), Linux + macOS.
+# Probes run from the current lens: non-root = "how does THIS user get root",
+# root = "what can ANY unprivileged user abuse". Evidence lines are chains.
+- id: PE-SUDO-001
+  title:
+    en: sudo rules that lead to root
+    es: Reglas sudo que llevan a root
+  description:
+    en: sudo rules allowing shell-escapable binaries (GTFOBins), writable commands or scripts, wildcards, relative commands, SETENV or LD_PRELOAD give full root even when the intent was a limited command.
+    es: Reglas sudo que permiten binarios con escape a shell (GTFOBins), comandos o scripts escribibles, comodines, comandos relativos, SETENV o LD_PRELOAD dan root completo aunque la intención fuera un comando limitado.
+  check:
+    en: "Checking sudo rules (GTFOBins/writable/env)"
+    es: "Analizando reglas sudo"
+  platforms: [linux, darwin]
+  severity: critical
+  category: privesc
+  source: {type: probe, key: sudo_vectors}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1548.003, T1574.006]
+    note:
+      en: "Example: (root) NOPASSWD: /usr/bin/find ⇒ sudo find . -exec /bin/sh \\; -quit"
+      es: "Ejemplo: (root) NOPASSWD: /usr/bin/find ⇒ sudo find . -exec /bin/sh \\; -quit"
+  compliance:
+    iso27001: [A.8.2, A.8.18]
+    nist80053: [AC-6, CM-7]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Allow only exact commands with fixed arguments, never shell-capable binaries or writable paths; set secure_path, remove SETENV and LD_* from env_keep. Edit with visudo.
+      es: Permite solo comandos exactos con argumentos fijos, nunca binarios con escape a shell ni rutas escribibles; define secure_path, quita SETENV y LD_* de env_keep. Edita con visudo.
+  references:
+    - {title: "GTFOBins: sudo", url: "https://gtfobins.github.io/#+sudo"}
+    - {title: "sudoers(5) manual", url: "https://www.sudo.ws/docs/man/sudoers.man/"}
+
+- id: PE-SUID-002
+  title:
+    en: SUID/SGID files in unusual locations
+    es: Archivos SUID/SGID en ubicaciones inusuales
+  description:
+    en: Setuid/setgid files in home, temp, web or application directories are not managed by the package manager and are a classic backdoor or misconfiguration.
+    es: Archivos setuid/setgid en directorios de usuario, temporales, web o de aplicaciones no los gestiona el gestor de paquetes y son una puerta trasera o mala configuración clásica.
+  check:
+    en: "Searching SUID/SGID in unusual locations"
+    es: "Buscando SUID/SGID inusuales"
+  platforms: [linux, darwin]
+  severity: high
+  category: privesc
+  source: {type: probe, key: suid_unusual}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1548.001]
+  compliance:
+    iso27001: [A.8.2, A.8.9]
+    nist80053: [AC-6, CM-7]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Investigate who created each file; remove the bit (chmod u-s,g-s <file>) or the file.
+      es: Investiga quién creó cada archivo; quita el bit (chmod u-s,g-s <archivo>) o elimina el archivo.
+  references:
+    - {title: "GTFOBins: SUID", url: "https://gtfobins.github.io/#+suid"}
+    - {title: "find(1): -perm (audit SUID/SGID)", url: "https://man7.org/linux/man-pages/man1/find.1.html"}
+
+- id: PE-CRON-001
+  title:
+    en: Scheduled jobs that can be hijacked
+    es: Tareas programadas que se pueden secuestrar
+  description:
+    en: Cron/periodic jobs run by root (or another user) whose crontab, script, directory or PATH can be modified by an unprivileged user.
+    es: Tareas cron/periodic que ejecuta root (u otro usuario) cuyo crontab, script, directorio o PATH puede modificar un usuario sin privilegios.
+  check:
+    en: "Checking scheduled jobs (cron/periodic)"
+    es: "Analizando tareas programadas"
+  platforms: [linux, darwin]
+  severity: critical
+  category: privesc
+  source: {type: probe, key: cron}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1053.003, T1574.007]
+  compliance:
+    iso27001: [A.8.2, A.8.9]
+    nist80053: [AC-3, CM-5]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Scripts run by root must be owned by root and not writable by others (chown root:root; chmod 755), live in root-owned directories, use absolute paths and avoid wildcards in tar/chown/rsync.
+      es: Los scripts que ejecuta root deben ser de root y no escribibles por otros (chown root:root; chmod 755), estar en directorios de root, usar rutas absolutas y evitar comodines en tar/chown/rsync.
+  references:
+    - {title: "crontab(5) man page", url: "https://man7.org/linux/man-pages/man5/crontab.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: PE-PATH-001
+  title:
+    en: Writable directories in root's PATH
+    es: Directorios escribibles en el PATH de root
+  check:
+    en: "Checking writable directories in root PATH"
+    es: "Revisando PATH de root"
+  platforms: [linux, darwin]
+  severity: high
+  category: privesc
+  source: {type: probe, key: path_hijack}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1574.007]
+    note:
+      en: Plant a binary named like a command root runs without an absolute path.
+      es: Plantar un binario con el nombre de un comando que root ejecuta sin ruta absoluta.
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [CM-6, AC-3]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Directories in root's and sudo's secure_path must be owned by root and not writable by others.
+      es: Los directorios del PATH de root y del secure_path de sudo deben ser de root y no escribibles por otros.
+  references:
+    - {title: "sudoers(5): secure_path", url: "https://www.sudo.ws/docs/man/sudoers.man/"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: PE-FILE-001
+  title:
+    en: Critical system files writable or readable by unprivileged users
+    es: Archivos críticos del sistema escribibles o legibles por usuarios sin privilegios
+  description:
+    en: Write access to passwd/shadow/sudoers/ld.so.preload/profile/PAM/root's SSH, or read access to shadow/sudoers/root keys, is a direct route to root.
+    es: Escribir en passwd/shadow/sudoers/ld.so.preload/profile/PAM/SSH de root, o leer shadow/sudoers/llaves de root, es una ruta directa a root.
+  check:
+    en: "Checking access to critical system files"
+    es: "Revisando archivos críticos"
+  platforms: [linux, darwin]
+  severity: critical
+  category: privesc
+  source: {type: probe, key: critical_files}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1222.002, T1098.004, T1574.006, T1003.008]
+  compliance:
+    iso27001: [A.8.3, A.8.2]
+    nist80053: [AC-3, CM-5]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text:
+      en: Restore ownership root:root and restrictive modes (e.g. passwd 644, shadow 640, sudoers 440, ld.so.preload 644, /root 700) and investigate the change.
+      es: Restaura propietario root:root y permisos restrictivos (p. ej. passwd 644, shadow 640, sudoers 440, ld.so.preload 644, /root 700) e investiga el cambio.
+  references:
+    - {title: "ld.so(8): /etc/ld.so.preload", url: "https://man7.org/linux/man-pages/man8/ld.so.8.html"}
+    - {title: "shadow(5) man page", url: "https://man7.org/linux/man-pages/man5/shadow.5.html"}
+
+- id: PE-CRED-001
+  title:
+    en: Passwords or tokens in shell history
+    es: Contraseñas o tokens en el historial de comandos
+  check:
+    en: "Searching shell histories for secrets"
+    es: "Buscando secretos en historiales"
+  platforms: [linux, darwin]
+  severity: high
+  category: credentials
+  source: {type: probe, key: cred_history}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    lateral: true
+    mitre: [T1552.003]
+    note:
+      en: Values are never shown, only file, line, type and length.
+      es: Los valores nunca se muestran, solo archivo, línea, tipo y longitud.
+  compliance:
+    iso27001: [A.5.17, A.8.5]
+    nist80053: [IA-5]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text:
+      en: Rotate the exposed credentials, remove them from history (history -d / edit the file) and pass secrets via prompts, files with 600 permissions or a secret manager.
+      es: Rota las credenciales expuestas, elimínalas del historial (history -d / edita el archivo) y entrega secretos por prompt, archivos con permisos 600 o un gestor de secretos.
+  references:
+    - {title: "bash(1): HISTCONTROL / HISTIGNORE", url: "https://man7.org/linux/man-pages/man1/bash.1.html"}
+    - {title: "OWASP Secrets Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"}
+
+- id: PE-CRED-002
+  title:
+    en: Secrets in readable configuration files
+    es: Secretos en archivos de configuración legibles
+  description:
+    en: .env, wp-config.php, .netrc, .git-credentials, .pgpass, .my.cnf, cloud/kube/docker configs and similar files containing passwords, keys or tokens readable by unprivileged users.
+    es: .env, wp-config.php, .netrc, .git-credentials, .pgpass, .my.cnf, configs de nube/kube/docker y similares con contraseñas, llaves o tokens legibles por usuarios sin privilegios.
+  check:
+    en: "Searching configuration files for secrets"
+    es: "Buscando secretos en configuraciones"
+  platforms: [linux, darwin]
+  severity: high
+  category: credentials
+  source: {type: probe, key: cred_files}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    lateral: true
+    mitre: [T1552.001]
+    note:
+      en: Database and service passwords are frequently reused for root or other users. Values are redacted.
+      es: Las contraseñas de bases de datos y servicios se reutilizan a menudo para root u otros usuarios. Los valores se muestran redactados.
+  compliance:
+    iso27001: [A.5.17, A.8.3, A.8.24]
+    nist80053: [IA-5, SC-28]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text:
+      en: Restrict to the service account (chmod 600 / 640 with the service group), rotate exposed secrets and move them to a secret manager or environment injected at runtime.
+      es: Restringe a la cuenta del servicio (chmod 600 / 640 con el grupo del servicio), rota los secretos expuestos y muévelos a un gestor de secretos o a variables inyectadas en ejecución.
+  references:
+    - {title: "OWASP Secrets Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"}
+
+- id: PE-CRED-003
+  title:
+    en: Readable private keys of other users
+    es: Llaves privadas de otros usuarios legibles
+  check:
+    en: "Searching readable private keys"
+    es: "Buscando llaves privadas legibles"
+  platforms: [linux, darwin]
+  severity: critical
+  category: credentials
+  source: {type: probe, key: cred_keys}
+  assert: {op: empty}
+  offensive:
+    lateral: true
+    privesc: true
+    mitre: [T1552.004]
+    note:
+      en: A readable key lets an attacker log in as its owner here or on other hosts in known_hosts.
+      es: Una llave legible permite entrar como su dueño aquí o en otros equipos de known_hosts.
+  compliance:
+    iso27001: [A.8.24, A.5.17]
+    nist80053: [SC-12, IA-5]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text:
+      en: chmod 600 the key and 700 its directory, protect keys with a passphrase (ssh-keygen -p) and rotate keys that were exposed.
+      es: Aplica chmod 600 a la llave y 700 a su directorio, protégela con passphrase (ssh-keygen -p) y rota las llaves expuestas.
+  references:
+    - {title: "ssh-keygen(1): -p change passphrase", url: "https://man.openbsd.org/ssh-keygen"}
+
+- id: PE-CRED-004
+  title:
+    en: Readable sensitive backups and dumps
+    es: Respaldos y volcados sensibles legibles
+  description:
+    en: Copies of shadow/passwd/sudoers, SQL dumps or password databases readable by unprivileged users.
+    es: Copias de shadow/passwd/sudoers, volcados SQL o bases de contraseñas legibles por usuarios sin privilegios.
+  check:
+    en: "Searching sensitive backups and dumps"
+    es: "Buscando respaldos sensibles"
+  platforms: [linux, darwin]
+  severity: high
+  category: credentials
+  source: {type: probe, key: cred_backups}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    mitre: [T1003.008, T1552.001]
+  compliance:
+    iso27001: [A.8.13, A.8.3]
+    nist80053: [AC-3, SC-28]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text:
+      en: Store backups root-only (chmod 600, root-owned directory), encrypt them and delete stale copies.
+      es: Guarda los respaldos solo para root (chmod 600, directorio de root), cífralos y elimina copias antiguas.
+  references:
+    - {title: "OWASP Secrets Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}

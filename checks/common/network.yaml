@@ -1,0 +1,98 @@
+# Network exposure (Linux + macOS). Values look like ALL:<port>, LOCAL:<port>, <ip>:<port>.
+- id: NET-001
+  title:
+    en: Legacy cleartext services listening on all interfaces
+    es: Servicios heredados en texto claro escuchando en todas las interfaces
+  description:
+    en: FTP, Telnet, TFTP, rsh/rlogin and rpcbind send credentials in cleartext or have a long exploitation history.
+    es: FTP, Telnet, TFTP, rsh/rlogin y rpcbind envían credenciales en texto claro o tienen un largo historial de explotación.
+  check:
+    en: "Checking legacy cleartext services"
+    es: "Buscando servicios en texto claro"
+  platforms: [linux, darwin]
+  severity: high
+  category: network
+  source: {type: listening}
+  assert: {op: none_match, value: '^ALL:(21|23|69|111|512|513|514)$'}
+  offensive:
+    lateral: true
+    mitre: [T1040, T1021, T1210]
+    note:
+      en: Credentials can be sniffed from the network, or the services are often exploitable for initial access.
+      es: Las credenciales se pueden capturar de la red, o estos servicios suelen ser explotables para el acceso inicial.
+  compliance:
+    iso27001: [A.8.20, A.8.21]
+    nist80053: [CM-7, SC-8]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Disable these services; replace with SSH/SFTP. Find the owner with "ss -ltnp" (Linux) or "lsof -iTCP -sTCP:LISTEN" (macOS).
+      es: Deshabilita estos servicios y reemplázalos por SSH/SFTP. Identifica el proceso con "ss -ltnp" (Linux) o "lsof -iTCP -sTCP:LISTEN" (macOS).
+  references:
+    - {title: "ss(8): identify listening services", url: "https://man7.org/linux/man-pages/man8/ss.8.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: NET-002
+  title:
+    en: Databases or caches exposed on all interfaces
+    es: Bases de datos o cachés expuestas en todas las interfaces
+  description:
+    en: MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch, Memcached or CouchDB reachable from the network.
+    es: MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch, Memcached o CouchDB accesibles desde la red.
+  check:
+    en: "Checking exposed databases and caches"
+    es: "Buscando bases de datos expuestas"
+  platforms: [linux, darwin]
+  severity: high
+  category: network
+  source: {type: listening}
+  assert: {op: none_match, value: '^ALL:(3306|5432|6379|27017|9200|9300|11211|5984)$'}
+  offensive:
+    lateral: true
+    privesc: true
+    mitre: [T1210, T1190]
+    note:
+      en: Unauthenticated Redis or Mongo is a common path to remote code execution and data theft.
+      es: Redis o Mongo sin autenticación son un camino común hacia ejecución remota de código y robo de datos.
+  compliance:
+    iso27001: [A.8.20, A.8.22]
+    nist80053: [SC-7, AC-3]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text:
+      en: Bind to 127.0.0.1 or a private interface, require authentication and filter with the firewall.
+      es: Haz que escuche solo en 127.0.0.1 o en una interfaz privada, exige autenticación y filtra con el firewall.
+  references:
+    - {title: "Redis security", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/security/"}
+    - {title: "MongoDB security checklist", url: "https://www.mongodb.com/docs/manual/administration/security-checklist/"}
+
+- id: NET-003
+  title:
+    en: Docker API exposed without TLS (port 2375)
+    es: API de Docker expuesta sin TLS (puerto 2375)
+  check:
+    en: "Checking Docker API exposure (2375)"
+    es: "Revisando API de Docker (2375)"
+  platforms: [linux, darwin]
+  severity: critical
+  category: network
+  source: {type: listening}
+  assert: {op: none_match, value: '^(ALL|\d+\.\d+\.\d+\.\d+|[0-9a-f:]+):2375$'}
+  offensive:
+    privesc: true
+    lateral: true
+    mitre: [T1610, T1611]
+    note:
+      en: "docker -H tcp://host:2375 run -v /:/host --privileged ... = remote root on the host."
+      es: "docker -H tcp://host:2375 run -v /:/host --privileged ... = root remoto en el equipo."
+  compliance:
+    iso27001: [A.8.2, A.8.20]
+    nist80053: [AC-3, SC-7]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text:
+      en: Remove "-H tcp://0.0.0.0:2375" from the daemon; use the unix socket or TLS on 2376 with client certificates.
+      es: Quita "-H tcp://0.0.0.0:2375" del daemon; usa el socket unix o TLS en el 2376 con certificados de cliente.
+  references:
+    - {title: "Docker: Protect the Docker daemon socket", url: "https://docs.docker.com/engine/security/protect-access/"}
+    - {title: "Docker security", url: "https://docs.docker.com/engine/security/"}

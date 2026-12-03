@@ -1,0 +1,31 @@
+# macOS-only privilege-escalation enumeration.
+- id: PE-LD-001
+  title:
+    en: LaunchDaemons that can be hijacked
+    es: LaunchDaemons que se pueden secuestrar
+  description:
+    en: A LaunchDaemon plist, its directory or the program it runs (as root) is modifiable by an unprivileged user — common with tools installed under /usr/local or /opt.
+    es: Un plist de LaunchDaemon, su directorio o el programa que ejecuta (como root) es modificable por un usuario sin privilegios — frecuente con herramientas instaladas en /usr/local u /opt.
+  check:
+    en: "Checking LaunchDaemons and their programs"
+    es: "Analizando LaunchDaemons"
+  platforms: [darwin]
+  severity: critical
+  category: privesc
+  source: {type: probe, key: launchd}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1543.004]
+  compliance:
+    iso27001: [A.8.2, A.8.9]
+    nist80053: [CM-5, AC-3]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: LaunchDaemon plists must be root:wheel 644 and the programs they run root-owned and not writable by others (sudo chown root:wheel; sudo chmod 755).
+      es: Los plist de LaunchDaemon deben ser root:wheel 644 y los programas que ejecutan, de root y no escribibles por otros (sudo chown root:wheel; sudo chmod 755).
+  references:
+    - {title: "Apple: Creating Launch Daemons and Agents", url: "https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html"}
+    - {title: "CIS Apple macOS Benchmarks", url: "https://www.cisecurity.org/benchmark/apple_os"}

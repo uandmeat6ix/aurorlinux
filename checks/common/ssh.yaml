@@ -1,0 +1,280 @@
+# SSH server hardening (Linux + macOS). Evaluated over the effective sshd config.
+- id: SSH-001
+  title:
+    en: Root login over SSH is allowed
+    es: Se permite el inicio de sesión de root por SSH
+  description:
+    en: PermitRootLogin should be "no" so attackers must compromise a named account first and actions are attributable.
+    es: PermitRootLogin debe ser "no" para que un atacante tenga que comprometer primero una cuenta nominal y las acciones sean trazables.
+  check:
+    en: "OpenSSH option: PermitRootLogin"
+    es: "Opción OpenSSH: PermitRootLogin"
+  platforms: [linux, darwin]
+  severity: high
+  category: ssh
+  when: &ssh_exposed
+    source: {type: sshd_exposed}
+    assert: {op: not_empty}
+    reason:
+      en: sshd is not reachable from the network (only loopback or not listening)
+      es: sshd no es accesible desde la red (solo loopback o no está escuchando)
+  source: {type: sshd, key: permitrootlogin}
+  assert: {op: equals, value: "no"}
+  offensive:
+    lateral: true
+    mitre: [T1021.004, T1078.003]
+    note:
+      en: Stolen root keys or a guessed root password give direct full control over the network.
+      es: Una llave o contraseña de root robada da control total directo por la red.
+  compliance:
+    iso27001: [A.8.2, A.8.5]
+    nist80053: [AC-6(2), IA-2]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Set "PermitRootLogin no" and use sudo from named accounts.
+      es: Configura "PermitRootLogin no" y usa sudo desde cuentas nominales.
+    script: set_sshd PermitRootLogin no
+  references:
+    - {title: "sshd_config(5): PermitRootLogin", url: "https://man.openbsd.org/sshd_config#PermitRootLogin"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-002
+  title:
+    en: SSH password authentication enabled
+    es: Autenticación SSH por contraseña habilitada
+  description:
+    en: Password logins are exposed to brute force and credential stuffing. Prefer public keys or certificates with MFA.
+    es: El acceso por contraseña queda expuesto a fuerza bruta y credential stuffing. Prefiere llaves públicas o certificados con MFA.
+  check:
+    en: "OpenSSH option: PasswordAuthentication"
+    es: "Opción OpenSSH: PasswordAuthentication"
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: passwordauthentication}
+  assert: {op: equals, value: "no"}
+  offensive:
+    lateral: true
+    mitre: [T1110, T1021.004]
+    note:
+      en: Reused passwords from other breaches can be sprayed against this host.
+      es: Contraseñas reutilizadas de otras filtraciones pueden probarse contra este equipo (password spraying).
+  compliance:
+    iso27001: [A.8.5]
+    nist80053: [IA-2(1), IA-5]
+    nistcsf: [PR.AA-03]
+  remediation:
+    text:
+      en: Deploy SSH keys for every user, then set "PasswordAuthentication no". Verify key login works first to avoid lockout.
+      es: Despliega llaves SSH para todos los usuarios y luego configura "PasswordAuthentication no". Verifica antes que el acceso con llave funciona para no quedarte fuera.
+    script: set_sshd PasswordAuthentication no
+  references:
+    - {title: "sshd_config(5): PasswordAuthentication", url: "https://man.openbsd.org/sshd_config#PasswordAuthentication"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-003
+  title:
+    en: SSH allows empty passwords
+    es: SSH permite contraseñas vacías
+  check:
+    en: "OpenSSH option: PermitEmptyPasswords"
+    es: "Opción OpenSSH: PermitEmptyPasswords"
+  platforms: [linux, darwin]
+  severity: critical
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: permitemptypasswords}
+  assert: {op: equals, value: "no"}
+  offensive:
+    lateral: true
+    mitre: [T1078]
+    note:
+      en: Any account without a password becomes a remote login with no credentials.
+      es: Cualquier cuenta sin contraseña se convierte en acceso remoto sin credenciales.
+  compliance:
+    iso27001: [A.5.17, A.8.5]
+    nist80053: [IA-5]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text:
+      en: Set "PermitEmptyPasswords no".
+      es: Configura "PermitEmptyPasswords no".
+    script: set_sshd PermitEmptyPasswords no
+  references:
+    - {title: "sshd_config(5): PermitEmptyPasswords", url: "https://man.openbsd.org/sshd_config#PermitEmptyPasswords"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-004
+  title:
+    en: SSH MaxAuthTries too high
+    es: SSH MaxAuthTries demasiado alto
+  check:
+    en: "OpenSSH option: MaxAuthTries"
+    es: "Opción OpenSSH: MaxAuthTries"
+  platforms: [linux, darwin]
+  severity: low
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: maxauthtries}
+  assert: {op: lte, value: "4"}
+  offensive:
+    mitre: [T1110.001]
+  compliance:
+    iso27001: [A.8.5]
+    nist80053: [AC-7]
+    nistcsf: [PR.AA-03]
+  remediation:
+    text:
+      en: Set "MaxAuthTries 4" or lower.
+      es: Configura "MaxAuthTries 4" o menos.
+    script: set_sshd MaxAuthTries 4
+  references:
+    - {title: "sshd_config(5): MaxAuthTries", url: "https://man.openbsd.org/sshd_config#MaxAuthTries"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-005
+  title:
+    en: SSH X11 forwarding enabled
+    es: Reenvío X11 por SSH habilitado
+  check:
+    en: "OpenSSH option: X11Forwarding"
+    es: "Opción OpenSSH: X11Forwarding"
+  platforms: [linux, darwin]
+  severity: low
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: x11forwarding}
+  assert: {op: equals, value: "no"}
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [CM-7]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Set "X11Forwarding no" unless graphical forwarding is required.
+      es: Configura "X11Forwarding no" salvo que se requiera reenvío gráfico.
+    script: set_sshd X11Forwarding no
+  references:
+    - {title: "sshd_config(5): X11Forwarding", url: "https://man.openbsd.org/sshd_config#X11Forwarding"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-006
+  title:
+    en: SSH TCP forwarding enabled (pivoting)
+    es: Reenvío TCP por SSH habilitado (pivoting)
+  description:
+    en: TCP forwarding lets any SSH user tunnel into internal networks reachable from this host.
+    es: El reenvío TCP permite a cualquier usuario SSH tunelizar hacia redes internas alcanzables desde este equipo.
+  check:
+    en: "OpenSSH option: AllowTcpForwarding"
+    es: "Opción OpenSSH: AllowTcpForwarding"
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: allowtcpforwarding}
+  assert: {op: equals, value: "no"}
+  offensive:
+    lateral: true
+    mitre: [T1572, T1090]
+    note:
+      en: Classic pivot point (ssh -D / -L) to reach segments the attacker cannot route to directly.
+      es: Punto de pivote clásico (ssh -D / -L) para llegar a segmentos que el atacante no alcanza directamente.
+  compliance:
+    iso27001: [A.8.20, A.8.22]
+    nist80053: [CM-7, SC-7]
+    nistcsf: [PR.IR-01]
+  remediation:
+    text:
+      en: Set "AllowTcpForwarding no" (or enable it only in Match blocks for admins who need it).
+      es: Configura "AllowTcpForwarding no" (o habilítalo solo en bloques Match para administradores que lo necesiten).
+    script: set_sshd AllowTcpForwarding no
+  references:
+    - {title: "sshd_config(5): AllowTcpForwarding", url: "https://man.openbsd.org/sshd_config#AllowTcpForwarding"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-007
+  title:
+    en: Weak SSH ciphers enabled
+    es: Cifrados SSH débiles habilitados
+  check:
+    en: "OpenSSH option: Ciphers"
+    es: "Opción OpenSSH: Ciphers"
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: ciphers}
+  assert: {op: none_match, value: "(3des|arcfour|blowfish|cast128|-cbc)"}
+  compliance:
+    iso27001: [A.8.24]
+    nist80053: [SC-8, SC-13]
+    nistcsf: [PR.DS-02]
+  remediation:
+    text:
+      en: Restrict to modern AEAD/CTR ciphers.
+      es: Restringe a cifrados modernos AEAD/CTR.
+    script: set_sshd Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
+  references:
+    - {title: "sshd_config(5): Ciphers", url: "https://man.openbsd.org/sshd_config#Ciphers"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-008
+  title:
+    en: SSH LoginGraceTime too long
+    es: SSH LoginGraceTime demasiado largo
+  check:
+    en: "OpenSSH option: LoginGraceTime"
+    es: "Opción OpenSSH: LoginGraceTime"
+  platforms: [linux, darwin]
+  severity: low
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: logingracetime}
+  assert: {op: lte, value: "60"}
+  compliance:
+    iso27001: [A.8.5]
+    nist80053: [AC-7]
+    nistcsf: [PR.AA-03]
+  remediation:
+    text:
+      en: Set "LoginGraceTime 60" to limit unauthenticated connection slots (DoS / brute force).
+      es: Configura "LoginGraceTime 60" para limitar conexiones sin autenticar (DoS / fuerza bruta).
+    script: set_sshd LoginGraceTime 60
+  references:
+    - {title: "sshd_config(5): LoginGraceTime", url: "https://man.openbsd.org/sshd_config#LoginGraceTime"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-009
+  title:
+    en: SSH users can set environment variables
+    es: Los usuarios SSH pueden definir variables de entorno
+  check:
+    en: "OpenSSH option: PermitUserEnvironment"
+    es: "Opción OpenSSH: PermitUserEnvironment"
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: permituserenvironment}
+  assert: {op: equals, value: "no"}
+  offensive:
+    privesc: true
+    mitre: [T1574.006]
+    note:
+      en: LD_PRELOAD-style variables in ~/.ssh/environment can bypass ForceCommand restrictions.
+      es: Variables tipo LD_PRELOAD en ~/.ssh/environment permiten saltarse restricciones de ForceCommand.
+  compliance:
+    iso27001: [A.8.9]
+    nist80053: [CM-6]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Set "PermitUserEnvironment no".
+      es: Configura "PermitUserEnvironment no".
+    script: set_sshd PermitUserEnvironment no
+  references:
+    - {title: "sshd_config(5): PermitUserEnvironment", url: "https://man.openbsd.org/sshd_config#PermitUserEnvironment"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
