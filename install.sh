@@ -84,6 +84,32 @@ mv "${tmp}/${asset}" "${BINDIR}/aurorlinux" || fail "cannot write to ${BINDIR} (
 
 say "  installed: ${BINDIR}/aurorlinux ($("${BINDIR}/aurorlinux" version))"
 
+# Some distros (RHEL, CentOS, Rocky, Alma, Fedora, Amazon Linux) ship a sudo
+# secure_path without /usr/local/bin. When installing as root there, add a
+# /usr/bin symlink so `sudo aurorlinux` works. Never overwrites a real file.
+secure_path() {
+  p=$(sudo -V 2>/dev/null | sed -n "s/^Value to override user's \$PATH with: //p" | head -n1)
+  if [ -z "$p" ]; then
+    p=$(cat /etc/sudoers /etc/sudoers.d/* 2>/dev/null \
+      | sed -n 's/^[[:space:]]*Defaults[[:space:]].*secure_path[[:space:]]*=[[:space:]]*"\{0,1\}\([^"[:space:]]*\).*/\1/p' | tail -n1)
+  fi
+  printf '%s' "$p"
+}
+if [ "$(id -u)" -eq 0 ] && [ "$BINDIR" = /usr/local/bin ]; then
+  sp=$(secure_path)
+  if [ -n "$sp" ]; then
+    case ":${sp}:" in
+      *":/usr/local/bin:"*) ;;
+      *)
+        if [ ! -e /usr/bin/aurorlinux ] || [ -L /usr/bin/aurorlinux ]; then
+          ln -sf /usr/local/bin/aurorlinux /usr/bin/aurorlinux
+          say "  linked:    /usr/bin/aurorlinux -> /usr/local/bin/aurorlinux (sudo secure_path lacks /usr/local/bin)"
+        fi
+        ;;
+    esac
+  fi
+fi
+
 # sudo resets PATH to its secure_path (/usr/local/sbin:/usr/local/bin:/usr/sbin:...),
 # so only a system directory is reachable as plain `sudo aurorlinux`.
 cmd=aurorlinux
