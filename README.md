@@ -21,14 +21,14 @@
 ### One-line install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/uandmeat6ix/aurorlinux/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/uandmeat6ix/aurorlinux/main/install.sh | sudo sh
 ```
 
 ```bash
 sudo aurorlinux audit system
 ```
 
-The installer detects your OS and architecture (Linux/macOS, amd64/arm64), downloads the static binary from the latest release, **verifies its SHA256** before installing, and places it in `/usr/local/bin` (or `~/.local/bin` without permissions). It never calls `sudo` on its own: for a system-wide install use `curl -fsSL … | sudo sh`. To pin a version: `AURORLINUX_VERSION=v1.1.0`.
+The installer detects your OS and architecture (Linux/macOS, amd64/arm64), downloads the static binary from the latest release, **verifies its SHA256** before installing, and places it in `/usr/local/bin`, where both your user and `sudo` find it. It never calls `sudo` on its own. Without `sudo` (`… | sh`) it installs to `~/.local/bin` for your user only: `sudo` will not find it there (sudo uses its own `secure_path`), so run it as `sudo ~/.local/bin/aurorlinux`. To pin a version: `AURORLINUX_VERSION=v1.1.0`.
 
 Security auditing for **Linux and macOS** that combines **Lynis** (is it configured well?) and **linPEAS** (how do I get root?) in a single pass: hardening, **privilege-escalation enumeration**, chained **attack paths** and **compliance** (ISO/IEC 27001:2022, NIST SP 800-53, NIST CSF 2.0), in one dependency-free binary.
 

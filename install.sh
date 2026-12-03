@@ -1,8 +1,8 @@
 #!/bin/sh
 # AurorLinux installer
 #
-#   curl -fsSL https://raw.githubusercontent.com/uandmeat6ix/aurorlinux/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/uandmeat6ix/aurorlinux/main/install.sh | sudo sh   # system-wide
+#   curl -fsSL https://raw.githubusercontent.com/uandmeat6ix/aurorlinux/main/install.sh | sudo sh   # system-wide (recommended)
+#   curl -fsSL https://raw.githubusercontent.com/uandmeat6ix/aurorlinux/main/install.sh | sh        # current user only
 #
 # Environment:
 #   AURORLINUX_VERSION  release tag to install (default: latest), e.g. v1.0.0
@@ -83,10 +83,25 @@ chmod 0755 "${tmp}/${asset}"
 mv "${tmp}/${asset}" "${BINDIR}/aurorlinux" || fail "cannot write to ${BINDIR} (try: curl -fsSL … | sudo sh)"
 
 say "  installed: ${BINDIR}/aurorlinux ($("${BINDIR}/aurorlinux" version))"
-case ":${PATH}:" in
-  *":${BINDIR}:"*) ;;
-  *) say "  note: ${BINDIR} is not in your PATH — add: export PATH=\"${BINDIR}:\$PATH\"" ;;
+
+# sudo resets PATH to its secure_path (/usr/local/sbin:/usr/local/bin:/usr/sbin:...),
+# so only a system directory is reachable as plain `sudo aurorlinux`.
+cmd=aurorlinux
+case "$BINDIR" in
+  /usr/local/bin|/usr/bin|/usr/local/sbin|/usr/sbin|/bin|/sbin) ;;
+  *)
+    cmd="${BINDIR}/aurorlinux"
+    say ""
+    say "  ! Installed for this user only. 'sudo aurorlinux' will not find it"
+    say "    (sudo uses its own secure_path). For a system-wide install run:"
+    say "      curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh | sudo sh"
+    case ":${PATH}:" in
+      *":${BINDIR}:"*) ;;
+      *) say "    To run it without the full path, add to ~/.profile:"
+         say "      export PATH=\"${BINDIR}:\$PATH\"" ;;
+    esac
+    ;;
 esac
 say ""
-say "Run:   sudo aurorlinux audit system --esp"
-say "Graph: aurorlinux show graph"
+say "Run:   sudo ${cmd} audit system --esp"
+say "Graph: sudo ${cmd} show graph"
