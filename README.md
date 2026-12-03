@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/uandmeat6ix/aurorlinux/main/install
 sudo aurorlinux audit system
 ```
 
-The installer detects your OS and architecture (Linux/macOS, amd64/arm64), downloads the static binary from the latest release, **verifies its SHA256** before installing, and places it in `/usr/local/bin` (or `~/.local/bin` without permissions). It never calls `sudo` on its own: for a system-wide install use `curl -fsSL … | sudo sh`. To pin a version: `AURORLINUX_VERSION=v1.0.0`.
+The installer detects your OS and architecture (Linux/macOS, amd64/arm64), downloads the static binary from the latest release, **verifies its SHA256** before installing, and places it in `/usr/local/bin` (or `~/.local/bin` without permissions). It never calls `sudo` on its own: for a system-wide install use `curl -fsSL … | sudo sh`. To pin a version: `AURORLINUX_VERSION=v1.1.0`.
 
 Security auditing for **Linux and macOS** that combines **Lynis** (is it configured well?) and **linPEAS** (how do I get root?) in a single pass: hardening, **privilege-escalation enumeration**, chained **attack paths** and **compliance** (ISO/IEC 27001:2022, NIST SP 800-53, NIST CSF 2.0), in one dependency-free binary.
 
@@ -48,6 +48,27 @@ Security auditing for **Linux and macOS** that combines **Lynis** (is it configu
 | Language | English | English | English or Spanish (`--esp`) |
 
 **AurorLinux only enumerates: it never runs exploits or changes the system.**
+
+## Coverage
+
+138 declarative checks (125 on Linux, 49 on macOS), grouped in Lynis-style sections:
+
+| Area | What is checked |
+|---|---|
+| Boot and services | GRUB password and `grub.cfg` permissions, authenticated rescue mode |
+| Users, groups and authentication | Password aging and hashing (`login.defs`), PAM password quality and lockout (pwquality/faillock), umask, idle `TMOUT`, `su` restricted to an admin group, UID 0 and duplicate UIDs, service accounts with shells, empty passwords, sudoers |
+| File systems and storage | `nodev`/`nosuid`/`noexec` on `/tmp`, `/var/tmp`, `/dev/shm`, `/home`; world-writable dirs without sticky bit; unowned files; USB mass storage |
+| File permissions and home directories | `passwd`/`shadow`/`group`/`gshadow`/`sudoers` modes, world-writable files in `/etc`, home directories open to others, `.rhosts`/`hosts.equiv` |
+| Networking | Cleartext legacy services, exposed databases, Docker API, host firewall, IPv4 hardening sysctls (redirects, source routing, rp_filter, martians, broadcasts, SYN cookies) |
+| SSH | 17 `sshd` options, evaluated only when sshd is reachable from the network |
+| Packages | Pending security updates (apt/dnf/yum), unsigned repositories, pending reboot, legacy insecure server packages, automatic updates |
+| Logging, time and integrity | Persistent logging, remote forwarding, log file permissions, auditd status and rules, logrotate, NTP, AIDE/IDS, malware scanners |
+| Security frameworks | SELinux enforcing / AppArmor (Linux), SIP, Gatekeeper, FileVault, firewall (macOS) |
+| Applications | nginx and Apache (version disclosure, directory listing, obsolete TLS), PostgreSQL `trust`, Redis protected mode and auth, MongoDB authorization, PHP (`expose_php`, `allow_url_include`, `display_errors`), SNMP default communities, login banners |
+| Kernel hardening | ASLR, kptr/dmesg restrictions, ptrace scope, unprivileged BPF, symlink/hardlink/FIFO/regular-file protection, `suid_dumpable` |
+| Privilege escalation and credentials | See the linPEAS section below |
+
+Lynis still has more breadth in some areas (BSD/AIX/Solaris, plugins, `custom.prf` profiles, mail/DNS/LDAP/Squid servers); AurorLinux goes further on privilege escalation, the attack graph and compliance mapping.
 
 ## Attack graph: a "BloodHound for Linux"
 

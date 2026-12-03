@@ -185,3 +185,26 @@ func TestCapList(t *testing.T) {
 }
 
 func b64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+
+func TestAccountsSystemShellAndDupUID(t *testing.T) {
+	s := NewStore()
+	s.OS = "linux"
+	passwd := "root:x:0:0:root:/root:/bin/bash\n" +
+		"daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n" +
+		"backup:x:34:34:backup:/var/backups:/bin/sh\n" +
+		"sync:x:4:65534:sync:/bin:/bin/sync\n" +
+		"bob:x:1000:1000::/home/bob:/bin/bash\n" +
+		"toor:x:1000:1000::/home/toor:/bin/bash\n"
+	e := &entry{}
+	e.once.Do(func() { e.res = Result{Found: true, Values: []string{passwd}} })
+	s.cache["file:/etc/passwd"] = e
+
+	got := s.collectAccounts("system_shell")
+	if len(got.Values) != 1 || !strings.HasPrefix(got.Values[0], "backup (uid 34)") {
+		t.Errorf("system_shell: %v", got.Values)
+	}
+	got = s.collectAccounts("dup_uid")
+	if len(got.Values) != 1 || got.Values[0] != "uid 1000: bob, toor" {
+		t.Errorf("dup_uid: %v", got.Values)
+	}
+}

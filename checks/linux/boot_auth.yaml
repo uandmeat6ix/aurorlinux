@@ -1,0 +1,437 @@
+# Linux boot loader, PAM / password policy and local accounts (Lynis: BOOT, AUTH).
+- id: BOOT-001
+  title:
+    en: GRUB boot loader has no password
+    es: El cargador de arranque GRUB no tiene contraseña
+  description:
+    en: Without a GRUB password anyone with console access can edit the kernel command line (init=/bin/sh) and get a root shell.
+    es: Sin contraseña en GRUB, cualquiera con acceso a la consola puede editar la línea de arranque del kernel (init=/bin/sh) y obtener una shell de root.
+  check:
+    en: "Checking GRUB password"
+    es: "Revisando contraseña de GRUB"
+  platforms: [linux]
+  severity: medium
+  category: boot
+  when:
+    source: {type: file, paths: [/boot/grub/grub.cfg, /boot/grub2/grub.cfg]}
+    assert: {op: exists}
+    reason: {en: GRUB is not used on this system, es: este sistema no usa GRUB}
+  source:
+    type: file
+    paths: [/boot/grub/grub.cfg, /boot/grub2/grub.cfg, /boot/grub2/user.cfg]
+    pattern: '^\s*(?:password_pbkdf2|password)\s+\S+|^GRUB2_PASSWORD='
+  assert: {op: exists}
+  offensive:
+    privesc: true
+    persistence: true
+    mitre: [T1542]
+  compliance:
+    iso27001: [A.8.9, A.8.5]
+    nist80053: [AC-3, CM-6]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: "Generate a hash with grub-mkpasswd-pbkdf2 (RHEL: grub2-setpassword), add \"set superusers\" and \"password_pbkdf2\" to /etc/grub.d/40_custom, then run update-grub / grub2-mkconfig."
+      es: "Genera un hash con grub-mkpasswd-pbkdf2 (RHEL: grub2-setpassword), agrega \"set superusers\" y \"password_pbkdf2\" en /etc/grub.d/40_custom y ejecuta update-grub / grub2-mkconfig."
+  references:
+    - {title: "grub-mkpasswd-pbkdf2(1)", url: "https://manpages.debian.org/bookworm/grub-common/grub-mkpasswd-pbkdf2.1.en.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: BOOT-002
+  title:
+    en: GRUB configuration readable by other users
+    es: Configuración de GRUB legible por otros usuarios
+  check:
+    en: "Checking permissions of grub.cfg"
+    es: "Revisando permisos de grub.cfg"
+  platforms: [linux]
+  severity: low
+  category: boot
+  when:
+    source: {type: file, paths: [/boot/grub/grub.cfg, /boot/grub2/grub.cfg]}
+    assert: {op: exists}
+    reason: {en: GRUB is not used on this system, es: este sistema no usa GRUB}
+  source: {type: file_stat, paths: [/boot/grub/grub.cfg, /boot/grub2/grub.cfg], key: mode}
+  assert: {op: mode_max, value: "0600"}
+  compliance:
+    iso27001: [A.8.3, A.8.9]
+    nist80053: [AC-3, CM-6]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text:
+      en: Restrict the file to root (chmod 600). Re-check after kernel updates, which regenerate it.
+      es: Restringe el archivo a root (chmod 600). Revísalo tras actualizar el kernel, que lo regenera.
+    script: for f in /boot/grub/grub.cfg /boot/grub2/grub.cfg; do [ -f "$f" ] && chmod 600 "$f"; done
+  references:
+    - {title: "grub-mkpasswd-pbkdf2(1)", url: "https://manpages.debian.org/bookworm/grub-common/grub-mkpasswd-pbkdf2.1.en.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: BOOT-003
+  title:
+    en: Rescue mode does not require authentication
+    es: El modo de rescate no exige autenticación
+  check:
+    en: "Checking rescue mode authentication"
+    es: "Revisando autenticación del modo rescate"
+  platforms: [linux]
+  severity: medium
+  category: boot
+  when:
+    source: {type: file, paths: [/usr/lib/systemd/system/rescue.service, /lib/systemd/system/rescue.service]}
+    assert: {op: exists}
+    reason: {en: systemd rescue unit not found, es: no se encontró la unidad rescue de systemd}
+  source:
+    type: file
+    paths: [/usr/lib/systemd/system/rescue.service, /lib/systemd/system/rescue.service, /etc/systemd/system/rescue.service.d/*.conf]
+    pattern: 'ExecStart=.*(?:sulogin|systemd-sulogin-shell)'
+  assert: {op: exists}
+  offensive:
+    privesc: true
+    mitre: [T1078]
+  compliance:
+    iso27001: [A.8.5]
+    nist80053: [AC-3, IA-2]
+    nistcsf: [PR.AA-03]
+  remediation:
+    text:
+      en: Make rescue.service and emergency.service run sulogin / systemd-sulogin-shell so a root password is required.
+      es: Haz que rescue.service y emergency.service ejecuten sulogin / systemd-sulogin-shell para exigir la contraseña de root.
+  references:
+    - {title: "systemd.service", url: "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: AUTH-001
+  title:
+    en: Maximum password age not set or too long
+    es: Vigencia máxima de contraseñas no definida o muy larga
+  description:
+    en: CIS requires PASS_MAX_DAYS ≤ 365 for new accounts. NIST SP 800-63B discourages forced rotation, so treat this as a policy requirement.
+    es: CIS exige PASS_MAX_DAYS ≤ 365 para cuentas nuevas. NIST SP 800-63B desaconseja la rotación forzada, así que tómalo como requisito de política.
+  check:
+    en: "Checking PASS_MAX_DAYS (login.defs)"
+    es: "Revisando PASS_MAX_DAYS (login.defs)"
+  platforms: [linux]
+  severity: low
+  category: auth
+  source: {type: file, path: /etc/login.defs, pattern: '^\s*PASS_MAX_DAYS\s+(\d+)'}
+  assert: {op: lte, value: "365", missing: fail}
+  compliance:
+    iso27001: [A.5.17]
+    nist80053: [IA-5(1)]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text:
+      en: Set PASS_MAX_DAYS 365 in /etc/login.defs (new accounts) and apply it to existing ones with chage --maxdays 365 <user>.
+      es: Define PASS_MAX_DAYS 365 en /etc/login.defs (cuentas nuevas) y aplícalo a las existentes con chage --maxdays 365 <usuario>.
+    script: backup /etc/login.defs; sed -i -E 's/^\s*PASS_MAX_DAYS\s+.*/PASS_MAX_DAYS\t365/' /etc/login.defs
+  references:
+    - {title: "login.defs(5)", url: "https://man7.org/linux/man-pages/man5/login.defs.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: AUTH-002
+  title:
+    en: Minimum password age is 0
+    es: La vigencia mínima de contraseñas es 0
+  check:
+    en: "Checking PASS_MIN_DAYS (login.defs)"
+    es: "Revisando PASS_MIN_DAYS (login.defs)"
+  platforms: [linux]
+  severity: low
+  category: auth
+  source: {type: file, path: /etc/login.defs, pattern: '^\s*PASS_MIN_DAYS\s+(\d+)'}
+  assert: {op: gte, value: "1", missing: fail}
+  compliance:
+    iso27001: [A.5.17]
+    nist80053: [IA-5(1)]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text:
+      en: Set PASS_MIN_DAYS 1 so users cannot cycle back to an old password immediately.
+      es: Define PASS_MIN_DAYS 1 para que no se pueda volver de inmediato a una contraseña anterior.
+    script: backup /etc/login.defs; sed -i -E 's/^\s*PASS_MIN_DAYS\s+.*/PASS_MIN_DAYS\t1/' /etc/login.defs
+  references:
+    - {title: "login.defs(5)", url: "https://man7.org/linux/man-pages/man5/login.defs.5.html"}
+
+- id: AUTH-003
+  title:
+    en: Password expiry warning shorter than 7 days
+    es: Aviso de expiración de contraseña menor a 7 días
+  check:
+    en: "Checking PASS_WARN_AGE (login.defs)"
+    es: "Revisando PASS_WARN_AGE (login.defs)"
+  platforms: [linux]
+  severity: low
+  category: auth
+  source: {type: file, path: /etc/login.defs, pattern: '^\s*PASS_WARN_AGE\s+(\d+)'}
+  assert: {op: gte, value: "7", missing: fail}
+  compliance:
+    iso27001: [A.5.17]
+    nist80053: [IA-5(1)]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text: {en: Set PASS_WARN_AGE 7 in /etc/login.defs, es: Define PASS_WARN_AGE 7 en /etc/login.defs}
+    script: backup /etc/login.defs; sed -i -E 's/^\s*PASS_WARN_AGE\s+.*/PASS_WARN_AGE\t7/' /etc/login.defs
+  references:
+    - {title: "login.defs(5)", url: "https://man7.org/linux/man-pages/man5/login.defs.5.html"}
+
+- id: AUTH-004
+  title:
+    en: Weak password hashing algorithm
+    es: Algoritmo débil para el hash de contraseñas
+  check:
+    en: "Checking ENCRYPT_METHOD (login.defs)"
+    es: "Revisando ENCRYPT_METHOD (login.defs)"
+  platforms: [linux]
+  severity: medium
+  category: auth
+  source: {type: file, path: /etc/login.defs, pattern: '^\s*ENCRYPT_METHOD\s+(\S+)'}
+  assert: {op: in, values: [SHA512, YESCRYPT], missing: skip}
+  offensive:
+    privesc: true
+    mitre: [T1110.002]
+  compliance:
+    iso27001: [A.5.17, A.8.24]
+    nist80053: [IA-5(1), SC-13]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text:
+      en: Use ENCRYPT_METHOD SHA512 or YESCRYPT; existing hashes change on the next password change.
+      es: Usa ENCRYPT_METHOD SHA512 o YESCRYPT; los hashes existentes cambian en el próximo cambio de contraseña.
+  references:
+    - {title: "login.defs(5)", url: "https://man7.org/linux/man-pages/man5/login.defs.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: AUTH-005
+  title:
+    en: No password quality module in PAM
+    es: Sin módulo de calidad de contraseñas en PAM
+  check:
+    en: "Checking PAM password quality module"
+    es: "Revisando módulo PAM de calidad de contraseñas"
+  platforms: [linux]
+  severity: medium
+  category: auth
+  when:
+    source: {type: file, paths: [/etc/pam.d/common-password, /etc/pam.d/system-auth, /etc/pam.d/password-auth]}
+    assert: {op: exists}
+    reason: {en: no PAM password stack found, es: no se encontró la pila PAM de contraseñas}
+  source:
+    type: file
+    paths: [/etc/pam.d/common-password, /etc/pam.d/system-auth, /etc/pam.d/password-auth]
+    pattern: '^\s*password\s+\S+\s+(pam_pwquality\.so|pam_cracklib\.so|pam_passwdqc\.so)'
+  assert: {op: exists}
+  offensive:
+    lateral: true
+    mitre: [T1110]
+  compliance:
+    iso27001: [A.5.17]
+    nist80053: [IA-5(1)]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text:
+      en: Install libpam-pwquality / libpwquality and enable pam_pwquality.so in the password stack (pam-auth-update or authselect).
+      es: Instala libpam-pwquality / libpwquality y habilita pam_pwquality.so en la pila de contraseñas (pam-auth-update o authselect).
+  references:
+    - {title: "pam_pwquality(8)", url: "https://manpages.debian.org/bookworm/libpam-pwquality/pam_pwquality.8.en.html"}
+    - {title: "pam.conf(5)", url: "https://man7.org/linux/man-pages/man5/pam.conf.5.html"}
+
+- id: AUTH-006
+  title:
+    en: Minimum password length below 12
+    es: Largo mínimo de contraseña menor a 12
+  check:
+    en: "Checking minlen (pwquality.conf)"
+    es: "Revisando minlen (pwquality.conf)"
+  platforms: [linux]
+  severity: low
+  category: auth
+  when:
+    source: {type: file, path: /etc/security/pwquality.conf}
+    assert: {op: exists}
+    reason: {en: pwquality is not installed, es: pwquality no está instalado}
+  source:
+    type: file
+    paths: [/etc/security/pwquality.conf, /etc/security/pwquality.conf.d/*.conf]
+    pattern: '^\s*minlen\s*=\s*(\d+)'
+  assert: {op: gte, value: "12", missing: fail}
+  offensive:
+    mitre: [T1110]
+  compliance:
+    iso27001: [A.5.17]
+    nist80053: [IA-5(1)]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text: {en: Set minlen = 12 (or higher) in /etc/security/pwquality.conf, es: Define minlen = 12 (o más) en /etc/security/pwquality.conf}
+    script: backup /etc/security/pwquality.conf; grep -qE '^\s*minlen' /etc/security/pwquality.conf && sed -i -E 's/^\s*minlen\s*=.*/minlen = 12/' /etc/security/pwquality.conf || echo 'minlen = 12' >> /etc/security/pwquality.conf
+  references:
+    - {title: "pwquality.conf(5)", url: "https://manpages.debian.org/bookworm/libpwquality-common/pwquality.conf.5.en.html"}
+
+- id: AUTH-007
+  title:
+    en: No account lockout after failed logins
+    es: Sin bloqueo de cuentas tras intentos fallidos
+  check:
+    en: "Checking account lockout (faillock/tally2)"
+    es: "Revisando bloqueo de cuentas (faillock/tally2)"
+  platforms: [linux]
+  severity: medium
+  category: auth
+  when:
+    source: {type: file, paths: [/etc/pam.d/common-auth, /etc/pam.d/system-auth, /etc/pam.d/password-auth]}
+    assert: {op: exists}
+    reason: {en: no PAM auth stack found, es: no se encontró la pila PAM de autenticación}
+  source:
+    type: file
+    paths: [/etc/pam.d/common-auth, /etc/pam.d/system-auth, /etc/pam.d/password-auth]
+    pattern: 'pam_(?:faillock|tally2)\.so'
+  assert: {op: exists}
+  offensive:
+    lateral: true
+    mitre: [T1110.001]
+  compliance:
+    iso27001: [A.8.5]
+    nist80053: [AC-7]
+    nistcsf: [PR.AA-03]
+  remediation:
+    text:
+      en: Enable pam_faillock (deny=5 unlock_time=900) with authselect (RHEL) or pam-auth-update (Debian/Ubuntu).
+      es: Habilita pam_faillock (deny=5 unlock_time=900) con authselect (RHEL) o pam-auth-update (Debian/Ubuntu).
+  references:
+    - {title: "pam_faillock(8)", url: "https://man7.org/linux/man-pages/man8/pam_faillock.8.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: AUTH-008
+  title:
+    en: Default umask is permissive
+    es: La umask por defecto es permisiva
+  check:
+    en: "Checking default UMASK (login.defs)"
+    es: "Revisando UMASK por defecto (login.defs)"
+  platforms: [linux]
+  severity: low
+  category: auth
+  source: {type: file, path: /etc/login.defs, pattern: '^\s*UMASK\s+(\d+)'}
+  assert: {op: in, values: ["027", "077", "0027", "0077"], missing: skip}
+  offensive:
+    lateral: true
+    mitre: [T1552.001]
+  compliance:
+    iso27001: [A.8.3]
+    nist80053: [AC-3, CM-6]
+    nistcsf: [PR.DS-01]
+  remediation:
+    text: {en: Set UMASK 027 in /etc/login.defs so new files are not readable by other users, es: Define UMASK 027 en /etc/login.defs para que los archivos nuevos no sean legibles por otros usuarios}
+    script: backup /etc/login.defs; sed -i -E 's/^\s*UMASK\s+.*/UMASK\t\t027/' /etc/login.defs
+  references:
+    - {title: "login.defs(5)", url: "https://man7.org/linux/man-pages/man5/login.defs.5.html"}
+
+- id: AUTH-009
+  title:
+    en: No idle shell timeout (TMOUT)
+    es: Sin cierre de shell por inactividad (TMOUT)
+  check:
+    en: "Checking shell TMOUT"
+    es: "Revisando TMOUT de la shell"
+  platforms: [linux]
+  severity: low
+  category: auth
+  source:
+    type: file
+    paths: [/etc/profile, /etc/profile.d/*.sh, /etc/bash.bashrc, /etc/bashrc]
+    pattern: '^\s*(?:readonly\s+|export\s+)*TMOUT=(\d+)'
+  assert: {op: lte, value: "900", missing: fail}
+  compliance:
+    iso27001: [A.8.5]
+    nist80053: [AC-12]
+    nistcsf: [PR.AA-03]
+  remediation:
+    text: {en: "Add 'readonly TMOUT=900; export TMOUT' to /etc/profile.d/tmout.sh", es: "Agrega 'readonly TMOUT=900; export TMOUT' en /etc/profile.d/tmout.sh"}
+    script: printf 'readonly TMOUT=900\nexport TMOUT\n' > /etc/profile.d/tmout.sh && chmod 644 /etc/profile.d/tmout.sh
+  references:
+    - {title: "bash(1): TMOUT", url: "https://man7.org/linux/man-pages/man1/bash.1.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: AUTH-010
+  title:
+    en: su is not restricted to an admin group
+    es: su no está restringido a un grupo de administradores
+  check:
+    en: "Checking su restriction (pam_wheel)"
+    es: "Revisando restricción de su (pam_wheel)"
+  platforms: [linux]
+  severity: low
+  category: auth
+  when:
+    source: {type: file, path: /etc/pam.d/su}
+    assert: {op: exists}
+    reason: {en: /etc/pam.d/su not found, es: no se encontró /etc/pam.d/su}
+  source: {type: file, path: /etc/pam.d/su, pattern: '^\s*auth\s+required\s+pam_wheel\.so'}
+  assert: {op: exists}
+  offensive:
+    privesc: true
+    mitre: [T1078.003]
+  compliance:
+    iso27001: [A.8.2]
+    nist80053: [AC-6]
+    nistcsf: [PR.AA-05]
+  remediation:
+    text:
+      en: Uncomment "auth required pam_wheel.so" in /etc/pam.d/su (use_uid group=<admins>) so only that group can su.
+      es: Descomenta "auth required pam_wheel.so" en /etc/pam.d/su (use_uid group=<admins>) para que solo ese grupo pueda usar su.
+  references:
+    - {title: "pam_wheel(8)", url: "https://man7.org/linux/man-pages/man8/pam_wheel.8.html"}
+
+- id: ACC-003
+  title:
+    en: System accounts with a login shell
+    es: Cuentas de sistema con shell de inicio de sesión
+  description:
+    en: Service accounts (UID 1–999) should use nologin; a shell makes them usable for interactive access and persistence.
+    es: Las cuentas de servicio (UID 1–999) deben usar nologin; una shell las vuelve utilizables para acceso interactivo y persistencia.
+  check:
+    en: "Checking system accounts with shells"
+    es: "Buscando cuentas de sistema con shell"
+  platforms: [linux]
+  severity: low
+  category: accounts
+  source: {type: accounts, key: system_shell}
+  assert: {op: empty}
+  offensive:
+    persistence: true
+    mitre: [T1078.003]
+  compliance:
+    iso27001: [A.5.16, A.8.2]
+    nist80053: [AC-2]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text: {en: Set the shell to /usr/sbin/nologin for service accounts (usermod -s /usr/sbin/nologin <user>), es: Asigna /usr/sbin/nologin a las cuentas de servicio (usermod -s /usr/sbin/nologin <usuario>)}
+  references:
+    - {title: "passwd(5) man page", url: "https://man7.org/linux/man-pages/man5/passwd.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: ACC-004
+  title:
+    en: Duplicate UIDs
+    es: UID duplicados
+  description:
+    en: Accounts that share a UID share every file and permission, which breaks accountability.
+    es: Las cuentas que comparten UID comparten todos los archivos y permisos, lo que rompe la trazabilidad.
+  check:
+    en: "Checking duplicate UIDs"
+    es: "Buscando UID duplicados"
+  platforms: [linux]
+  severity: medium
+  category: accounts
+  source: {type: accounts, key: dup_uid}
+  assert: {op: empty}
+  offensive:
+    persistence: true
+    mitre: [T1136.001]
+  compliance:
+    iso27001: [A.5.16]
+    nist80053: [AC-2, IA-2]
+    nistcsf: [PR.AA-01]
+  remediation:
+    text: {en: Give each account a unique UID (usermod -u) and fix file ownership, es: Asigna un UID único a cada cuenta (usermod -u) y corrige la propiedad de los archivos}
+  references:
+    - {title: "passwd(5) man page", url: "https://man7.org/linux/man-pages/man5/passwd.5.html"}

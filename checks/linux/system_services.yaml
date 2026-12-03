@@ -1,0 +1,279 @@
+# Linux packages, time, logging, MAC frameworks, file integrity and malware (Lynis: PKGS, TIME, LOGG, MACF, FINT, MALW).
+- id: PKG-002
+  title: {en: Pending security updates, es: Actualizaciones de seguridad pendientes}
+  description:
+    en: Packages with a security update available in the local package cache (apt simulation or dnf/yum updateinfo). Refresh the cache first (apt update / dnf makecache) for an accurate result.
+    es: Paquetes con una actualización de seguridad disponible según la caché local (simulación de apt o updateinfo de dnf/yum). Actualiza la caché antes (apt update / dnf makecache) para un resultado exacto.
+  check: {en: "Checking pending security updates", es: "Buscando actualizaciones de seguridad pendientes"}
+  platforms: [linux]
+  severity: high
+  category: patching
+  source:
+    type: command
+    cmd: [sh, -c, "if command -v apt-get >/dev/null 2>&1; then apt-get -s -o Debug::NoLocking=true upgrade 2>/dev/null | grep -iE '^Inst .*securi' | cut -d' ' -f2; elif command -v dnf >/dev/null 2>&1; then dnf -q --cacheonly updateinfo list --security 2>/dev/null | awk 'NF>=3 {print $3}'; elif command -v yum >/dev/null 2>&1; then yum -q -C updateinfo list security 2>/dev/null | awk 'NF>=3 {print $3}'; fi"]
+  assert: {op: empty}
+  offensive: {privesc: true, lateral: true, mitre: [T1068, T1190]}
+  compliance: {iso27001: [A.8.8], nist80053: [SI-2], nistcsf: [ID.RA-01, PR.PS-02]}
+  remediation:
+    text: {en: Apply security updates (apt upgrade / dnf upgrade --security) and reboot if the kernel or libc changed, es: Aplica las actualizaciones de seguridad (apt upgrade / dnf upgrade --security) y reinicia si cambió el kernel o libc}
+  references:
+    - {title: "apt-get(8)", url: "https://manpages.debian.org/bookworm/apt/apt-get.8.en.html"}
+    - {title: "DNF command reference (updateinfo)", url: "https://dnf.readthedocs.io/en/latest/command_ref.html"}
+    - {title: "Debian security FAQ", url: "https://www.debian.org/security/faq"}
+
+- id: PKG-003
+  title: {en: Package signature checking disabled (yum/dnf), es: Verificación de firmas de paquetes deshabilitada (yum/dnf)}
+  check: {en: "Checking gpgcheck in yum/dnf repos", es: "Revisando gpgcheck en repos yum/dnf"}
+  platforms: [linux]
+  severity: medium
+  category: patching
+  source:
+    type: file
+    paths: [/etc/yum.conf, /etc/dnf/dnf.conf, /etc/yum.repos.d/*.repo]
+    pattern: '^\s*gpgcheck\s*=\s*(?:0|[Ff]alse|no)\s*$'
+  assert: {op: empty}
+  offensive: {persistence: true, mitre: [T1195.002]}
+  compliance: {iso27001: [A.8.19], nist80053: [SI-7, CM-11], nistcsf: [PR.PS-02]}
+  remediation:
+    text: {en: Set gpgcheck=1 in dnf.conf and every .repo file, es: Define gpgcheck=1 en dnf.conf y en cada archivo .repo}
+  references:
+    - {title: "DNF configuration reference (gpgcheck)", url: "https://dnf.readthedocs.io/en/latest/conf_ref.html"}
+
+- id: PKG-004
+  title: {en: Unauthenticated APT sources allowed, es: Se permiten fuentes APT sin autenticar}
+  check: {en: "Checking APT trusted=yes / AllowUnauthenticated", es: "Revisando APT trusted=yes / AllowUnauthenticated"}
+  platforms: [linux]
+  severity: medium
+  category: patching
+  source:
+    type: file
+    paths: [/etc/apt/sources.list, /etc/apt/sources.list.d/*, /etc/apt/apt.conf.d/*]
+    pattern: '\[[^\]]*trusted=yes|^\s*Trusted:\s*yes|AllowUnauthenticated\s+"?(?:true|1)'
+  assert: {op: empty}
+  offensive: {persistence: true, mitre: [T1195.002]}
+  compliance: {iso27001: [A.8.19], nist80053: [SI-7, CM-11], nistcsf: [PR.PS-02]}
+  remediation:
+    text: {en: Remove trusted=yes and AllowUnauthenticated; import the repository key with signed-by instead, es: Quita trusted=yes y AllowUnauthenticated; importa la llave del repositorio con signed-by}
+  references:
+    - {title: "sources.list(5)", url: "https://manpages.debian.org/bookworm/apt/sources.list.5.en.html"}
+
+- id: PKG-005
+  title: {en: Reboot required to apply updates, es: Se requiere reiniciar para aplicar actualizaciones}
+  check: {en: "Checking pending reboot", es: "Revisando reinicio pendiente"}
+  platforms: [linux]
+  severity: low
+  category: patching
+  source: {type: file, path: /var/run/reboot-required}
+  assert: {op: not_exists}
+  offensive: {privesc: true, mitre: [T1068]}
+  compliance: {iso27001: [A.8.8], nist80053: [SI-2], nistcsf: [PR.PS-02]}
+  remediation:
+    text: {en: Schedule a reboot so the patched kernel and libraries are actually running, es: Programa un reinicio para que el kernel y las librerías parchadas estén realmente en uso}
+  references:
+    - {title: "Debian: UnattendedUpgrades", url: "https://wiki.debian.org/UnattendedUpgrades"}
+
+- id: PKG-006
+  title: {en: Legacy insecure server packages installed, es: Paquetes de servidor heredados e inseguros instalados}
+  description:
+    en: telnet, rsh, tftp, xinetd, NIS and talk servers send credentials in cleartext or have a long exploitation history.
+    es: Los servidores telnet, rsh, tftp, xinetd, NIS y talk envían credenciales en texto claro o tienen un largo historial de explotación.
+  check: {en: "Checking legacy insecure packages", es: "Buscando paquetes heredados inseguros"}
+  platforms: [linux]
+  severity: medium
+  category: patching
+  source:
+    type: command
+    cmd: [sh, -c, "for p in telnetd inetutils-telnetd telnet-server rsh-server rsh-redone-server tftpd tftpd-hpa tftp-server xinetd nis ypserv ypbind talkd talk-server; do if command -v dpkg-query >/dev/null 2>&1; then dpkg-query -W -f='${Status}' \"$p\" 2>/dev/null | grep -q 'install ok installed' && echo \"$p\"; elif command -v rpm >/dev/null 2>&1; then rpm -q \"$p\" >/dev/null 2>&1 && echo \"$p\"; fi; done"]
+  assert: {op: empty}
+  offensive: {lateral: true, mitre: [T1040, T1021]}
+  compliance: {iso27001: [A.8.19, A.8.20], nist80053: [CM-7], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Remove the packages (apt purge / dnf remove) and use SSH/SFTP instead, es: Elimina los paquetes (apt purge / dnf remove) y usa SSH/SFTP en su lugar}
+  references:
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: TIME-001
+  title: {en: No time synchronization active, es: Sin sincronización de hora activa}
+  description:
+    en: Without NTP, log timestamps drift and cannot be correlated during an investigation.
+    es: Sin NTP, la hora de los logs se desfasa y no se puede correlacionar durante una investigación.
+  check: {en: "Checking time synchronization", es: "Revisando sincronización de hora"}
+  platforms: [linux]
+  severity: low
+  category: time
+  source:
+    type: command
+    cmd: [sh, -c, "v=$(timedatectl show -p NTP --value 2>/dev/null); if [ \"$v\" = yes ]; then echo active; elif pgrep -x chronyd >/dev/null 2>&1 || pgrep -x ntpd >/dev/null 2>&1 || pgrep -x systemd-timesyncd >/dev/null 2>&1; then echo active; else echo inactive; fi"]
+  assert: {op: equals, value: active, missing: fail}
+  compliance: {iso27001: [A.8.17], nist80053: [AU-8], nistcsf: [PR.PS-04]}
+  remediation:
+    text: {en: Enable chrony or systemd-timesyncd (timedatectl set-ntp true), es: Habilita chrony o systemd-timesyncd (timedatectl set-ntp true)}
+    script: timedatectl set-ntp true
+  references:
+    - {title: "timedatectl(1)", url: "https://man7.org/linux/man-pages/man1/timedatectl.1.html"}
+    - {title: "chrony documentation", url: "https://chrony-project.org/documentation.html"}
+
+- id: LOG-002
+  title: {en: No persistent system logging, es: Sin registro persistente del sistema}
+  check: {en: "Checking syslog / persistent journal", es: "Revisando syslog / journal persistente"}
+  platforms: [linux]
+  severity: medium
+  category: logging
+  source:
+    type: command
+    cmd: [sh, -c, "if pgrep -x rsyslogd >/dev/null 2>&1 || pgrep -x syslog-ng >/dev/null 2>&1; then echo syslog; elif [ -d /var/log/journal ]; then echo journal; else echo none; fi"]
+  assert: {op: in, values: [syslog, journal], missing: fail}
+  offensive: {mitre: [T1070.002]}
+  compliance: {iso27001: [A.8.15], nist80053: [AU-4, AU-12], nistcsf: [PR.PS-04]}
+  remediation:
+    text: {en: Run rsyslog or set Storage=persistent in /etc/systemd/journald.conf, es: Ejecuta rsyslog o define Storage=persistent en /etc/systemd/journald.conf}
+  references:
+    - {title: "journald.conf(5)", url: "https://man7.org/linux/man-pages/man5/journald.conf.5.html"}
+    - {title: "rsyslog documentation", url: "https://www.rsyslog.com/doc/index.html"}
+
+- id: LOG-003
+  title: {en: Logs are not forwarded to a remote host, es: Los logs no se envían a un equipo remoto}
+  description:
+    en: Local-only logs can be wiped by an attacker with root; forwarding keeps an untouched copy.
+    es: Los logs solo locales los puede borrar un atacante con root; enviarlos fuera conserva una copia intacta.
+  check: {en: "Checking remote log forwarding", es: "Revisando envío remoto de logs"}
+  platforms: [linux]
+  severity: medium
+  category: logging
+  when:
+    source: {type: file, paths: [/etc/rsyslog.conf, /etc/syslog-ng/syslog-ng.conf, /etc/systemd/journal-upload.conf]}
+    assert: {op: exists}
+    reason: {en: no syslog daemon configuration found, es: no se encontró configuración de syslog}
+  source:
+    type: file
+    paths: [/etc/rsyslog.conf, /etc/rsyslog.d/*.conf, /etc/syslog-ng/syslog-ng.conf, /etc/syslog-ng/conf.d/*.conf, /etc/systemd/journal-upload.conf]
+    pattern: '^\s*[^#\s][^#\n]*\s@@?[A-Za-z0-9\[]|type\s*=\s*"omfwd"|^\s*destination\s+\S+\s*\{\s*(?:network|tcp|udp|syslog)\s*\(|^\s*URL\s*=\s*\S+'
+  assert: {op: exists}
+  offensive: {mitre: [T1070.002]}
+  compliance: {iso27001: [A.8.15], nist80053: [AU-9(2), AU-4], nistcsf: [DE.CM-01]}
+  remediation:
+    text: {en: "Forward logs to a central collector/SIEM (rsyslog: *.* @@logs.example.com:514, ideally over TLS)", es: "Envía los logs a un colector central/SIEM (rsyslog: *.* @@logs.example.com:514, idealmente con TLS)"}
+  references:
+    - {title: "rsyslog documentation", url: "https://www.rsyslog.com/doc/index.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: LOG-004
+  title: {en: Log files writable by other users, es: Archivos de log escribibles por otros usuarios}
+  check: {en: "Checking /var/log write permissions", es: "Revisando permisos de escritura en /var/log"}
+  platforms: [linux]
+  severity: medium
+  category: logging
+  source: {type: command, cmd: [sh, -c, "find /var/log -xdev -type f -perm /o+w 2>/dev/null | head -50"]}
+  assert: {op: empty}
+  offensive: {mitre: [T1070.002]}
+  compliance: {iso27001: [A.8.15], nist80053: [AU-9], nistcsf: [PR.DS-01]}
+  remediation:
+    text: {en: Remove world-write from log files (chmod o-w) and check the creating service, es: Quita la escritura global de los logs (chmod o-w) y revisa el servicio que los crea}
+    script: find /var/log -xdev -type f -perm /o+w -exec chmod o-w {} +
+  references:
+    - {title: "find(1): -perm", url: "https://man7.org/linux/man-pages/man1/find.1.html"}
+
+- id: LOG-005
+  title: {en: auditd has no rules loaded, es: auditd no tiene reglas cargadas}
+  check: {en: "Checking auditd rules", es: "Revisando reglas de auditd"}
+  platforms: [linux]
+  severity: medium
+  category: logging
+  requires_root: true
+  when:
+    source: {type: command, cmd: [sh, -c, "command -v auditctl"]}
+    assert: {op: not_empty}
+    reason: {en: auditd is not installed, es: auditd no está instalado}
+  source: {type: command, cmd: [auditctl, -l]}
+  assert: {op: not_regex, value: '(?i)no rules', missing: fail}
+  offensive: {mitre: [T1562.006]}
+  compliance: {iso27001: [A.8.15], nist80053: [AU-2, AU-12], nistcsf: [DE.CM-01]}
+  remediation:
+    text: {en: "Load rules in /etc/audit/rules.d/ (identity, sudoers, privileged commands, time changes) and run augenrules --load", es: "Carga reglas en /etc/audit/rules.d/ (identidad, sudoers, comandos privilegiados, cambios de hora) y ejecuta augenrules --load"}
+  references:
+    - {title: "auditctl(8)", url: "https://man7.org/linux/man-pages/man8/auditctl.8.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: LOG-006
+  title: {en: Log rotation not configured, es: Rotación de logs no configurada}
+  check: {en: "Checking logrotate", es: "Revisando logrotate"}
+  platforms: [linux]
+  severity: low
+  category: logging
+  source: {type: file, path: /etc/logrotate.conf}
+  assert: {op: exists}
+  compliance: {iso27001: [A.8.15], nist80053: [AU-4], nistcsf: [PR.PS-04]}
+  remediation:
+    text: {en: Install and configure logrotate so logs do not fill the disk, es: Instala y configura logrotate para que los logs no llenen el disco}
+  references:
+    - {title: "logrotate(8)", url: "https://man7.org/linux/man-pages/man8/logrotate.8.html"}
+
+- id: MACF-001
+  title: {en: No mandatory access control enforced (SELinux/AppArmor), es: Sin control de acceso obligatorio activo (SELinux/AppArmor)}
+  description:
+    en: SELinux in enforcing mode or AppArmor confines services, limiting what an exploited daemon can reach.
+    es: SELinux en modo enforcing o AppArmor confinan los servicios y limitan lo que alcanza un daemon explotado.
+  check: {en: "Checking SELinux / AppArmor", es: "Revisando SELinux / AppArmor"}
+  platforms: [linux]
+  severity: medium
+  category: platform
+  source:
+    type: command
+    cmd: [sh, -c, "command -v getenforce >/dev/null 2>&1 && getenforce; [ \"$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)\" = Y ] && echo AppArmor; true"]
+  assert: {op: any_match, value: '^(Enforcing|AppArmor)$'}
+  compliance: {iso27001: [A.8.9], nist80053: [AC-3, SC-39], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: "RHEL: set SELINUX=enforcing in /etc/selinux/config. Debian/Ubuntu: keep AppArmor enabled and profiles in enforce mode", es: "RHEL: define SELINUX=enforcing en /etc/selinux/config. Debian/Ubuntu: mantén AppArmor habilitado y los perfiles en modo enforce"}
+  references:
+    - {title: "getenforce(8)", url: "https://man7.org/linux/man-pages/man8/getenforce.8.html"}
+    - {title: "AppArmor - Ubuntu Server documentation", url: "https://documentation.ubuntu.com/server/how-to/security/apparmor/"}
+
+- id: FINT-001
+  title: {en: No file integrity monitoring tool, es: Sin herramienta de monitoreo de integridad}
+  check: {en: "Checking file integrity tools", es: "Buscando herramientas de integridad"}
+  platforms: [linux]
+  severity: low
+  category: integrity
+  source:
+    type: command
+    cmd: [sh, -c, "for b in aide tripwire samhain wazuh-agentd ossec-control osqueryd; do command -v \"$b\" >/dev/null 2>&1 && echo \"$b\"; done; [ -x /var/ossec/bin/wazuh-control ] && echo wazuh; true"]
+  assert: {op: not_empty}
+  compliance: {iso27001: [A.8.16], nist80053: [SI-7], nistcsf: [DE.CM-09]}
+  remediation:
+    text: {en: Install AIDE (or Wazuh/OSSEC) and schedule periodic checks, es: Instala AIDE (o Wazuh/OSSEC) y programa revisiones periódicas}
+  references:
+    - {title: "AIDE", url: "https://aide.github.io/"}
+
+- id: FINT-002
+  title: {en: AIDE installed but database not initialized, es: AIDE instalado pero sin base de datos inicializada}
+  check: {en: "Checking AIDE database", es: "Revisando base de datos de AIDE"}
+  platforms: [linux]
+  severity: low
+  category: integrity
+  when:
+    source: {type: command, cmd: [sh, -c, "command -v aide"]}
+    assert: {op: not_empty}
+    reason: {en: AIDE is not installed, es: AIDE no está instalado}
+  source: {type: file, paths: [/var/lib/aide/aide.db, /var/lib/aide/aide.db.gz]}
+  assert: {op: exists}
+  compliance: {iso27001: [A.8.16], nist80053: [SI-7], nistcsf: [DE.CM-09]}
+  remediation:
+    text: {en: Initialize the database (aideinit or aide --init) and move it into place, es: Inicializa la base (aideinit o aide --init) y muévela a su ubicación}
+  references:
+    - {title: "AIDE", url: "https://aide.github.io/"}
+
+- id: MAL-001
+  title: {en: No malware scanner installed, es: Sin escáner antimalware instalado}
+  check: {en: "Checking malware scanners", es: "Buscando escáneres antimalware"}
+  platforms: [linux]
+  severity: low
+  category: malware
+  source:
+    type: command
+    cmd: [sh, -c, "for b in clamscan clamdscan rkhunter chkrootkit maldet mdatp falcon-sensor; do command -v \"$b\" >/dev/null 2>&1 && echo \"$b\"; done; [ -x /opt/sophos-spl/bin/sophos_threat_detector ] && echo sophos; [ -d /opt/CrowdStrike ] && echo crowdstrike; true"]
+  assert: {op: not_empty}
+  compliance: {iso27001: [A.8.7], nist80053: [SI-3], nistcsf: [DE.CM-09]}
+  remediation:
+    text: {en: Deploy your EDR or ClamAV with scheduled scans and signature updates, es: Despliega tu EDR o ClamAV con escaneos programados y actualización de firmas}
+  references:
+    - {title: "ClamAV documentation", url: "https://docs.clamav.net/"}

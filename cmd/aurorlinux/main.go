@@ -21,7 +21,7 @@ import (
 	"aurorlinux/internal/report"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 // author appears in the ASCII banner and the footer.
 const author = "uandmeat6ix"

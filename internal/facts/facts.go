@@ -395,6 +395,43 @@ func (s *Store) collectAccounts(key string) Result {
 			}
 		}
 		return Result{Found: true, Values: v}
+	case "system_shell", "dup_uid":
+		// system_shell: accounts with UID 1..999 that still have a login shell.
+		// dup_uid: UIDs shared by more than one account.
+		if s.OS != "linux" {
+			return Result{Skip: SkipNotApplicable}
+		}
+		txt, err := s.readFile("/etc/passwd")
+		if err != nil {
+			return Result{Err: err}
+		}
+		nologin := regexp.MustCompile(`(nologin|/false|/sync|/shutdown|/halt)$`)
+		byUID := map[string][]string{}
+		var order []string
+		var v []string
+		for _, l := range strings.Split(txt, "\n") {
+			f := strings.Split(l, ":")
+			if len(f) < 7 || strings.HasPrefix(l, "#") {
+				continue
+			}
+			if _, ok := byUID[f[2]]; !ok {
+				order = append(order, f[2])
+			}
+			byUID[f[2]] = append(byUID[f[2]], f[0])
+			uid, err := strconv.Atoi(f[2])
+			shell := strings.TrimSpace(f[6])
+			if key == "system_shell" && err == nil && uid > 0 && uid < 1000 && shell != "" && !nologin.MatchString(shell) {
+				v = append(v, fmt.Sprintf("%s (uid %d): %s", f[0], uid, shell))
+			}
+		}
+		if key == "dup_uid" {
+			for _, u := range order {
+				if len(byUID[u]) > 1 {
+					v = append(v, fmt.Sprintf("uid %s: %s", u, strings.Join(byUID[u], ", ")))
+				}
+			}
+		}
+		return Result{Found: true, Values: v}
 	}
 	return Result{Err: fmt.Errorf("accounts: unknown key %q", key)}
 }

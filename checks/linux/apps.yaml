@@ -1,0 +1,317 @@
+# Linux application services: web servers, databases, PHP, SNMP and login banners (Lynis: HTTP, DBS, PHP, SNMP, BANN).
+- id: WEB-001
+  title: {en: nginx reveals its version, es: nginx revela su versión}
+  check: {en: "Checking nginx server_tokens", es: "Revisando server_tokens de nginx"}
+  platforms: [linux]
+  severity: low
+  category: webserver
+  when:
+    source: {type: file, path: /etc/nginx/nginx.conf}
+    assert: {op: exists}
+    reason: {en: nginx is not installed, es: nginx no está instalado}
+  source:
+    type: file
+    paths: [/etc/nginx/nginx.conf, /etc/nginx/conf.d/*.conf, /etc/nginx/sites-enabled/*]
+    pattern: '^\s*server_tokens\s+(\w+)'
+  assert: {op: equals, value: "off", missing: fail}
+  offensive: {mitre: [T1592]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7, SI-11], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Add "server_tokens off;" to the http block, es: Agrega "server_tokens off;" en el bloque http}
+  references:
+    - {title: "nginx: server_tokens", url: "https://nginx.org/en/docs/http/ngx_http_core_module.html#server_tokens"}
+
+- id: WEB-002
+  title: {en: nginx allows obsolete TLS/SSL protocols, es: nginx permite protocolos TLS/SSL obsoletos}
+  check: {en: "Checking nginx ssl_protocols", es: "Revisando ssl_protocols de nginx"}
+  platforms: [linux]
+  severity: medium
+  category: webserver
+  when:
+    source: {type: file, path: /etc/nginx/nginx.conf}
+    assert: {op: exists}
+    reason: {en: nginx is not installed, es: nginx no está instalado}
+  source:
+    type: file
+    paths: [/etc/nginx/nginx.conf, /etc/nginx/conf.d/*.conf, /etc/nginx/sites-enabled/*]
+    pattern: '^\s*ssl_protocols\s+[^;#\n]*\b(SSLv[23]|TLSv1(?:\.1)?)(?:[\s;]|$)'
+  assert: {op: empty}
+  offensive: {lateral: true, mitre: [T1557, T1040]}
+  compliance: {iso27001: [A.8.24], nist80053: [SC-8, SC-13], nistcsf: [PR.DS-02]}
+  remediation:
+    text: {en: Use "ssl_protocols TLSv1.2 TLSv1.3;" (see the Mozilla SSL Configuration Generator), es: Usa "ssl_protocols TLSv1.2 TLSv1.3;" (ver el Mozilla SSL Configuration Generator)}
+  references:
+    - {title: "nginx: ssl_protocols", url: "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols"}
+    - {title: "Mozilla SSL Configuration Generator", url: "https://ssl-config.mozilla.org/"}
+
+- id: WEB-003
+  title: {en: Apache reveals its version (ServerTokens), es: Apache revela su versión (ServerTokens)}
+  check: {en: "Checking Apache ServerTokens", es: "Revisando ServerTokens de Apache"}
+  platforms: [linux]
+  severity: low
+  category: webserver
+  when:
+    source: {type: file, paths: [/etc/apache2/apache2.conf, /etc/httpd/conf/httpd.conf]}
+    assert: {op: exists}
+    reason: {en: Apache is not installed, es: Apache no está instalado}
+  source:
+    type: file
+    paths: [/etc/apache2/apache2.conf, /etc/apache2/conf-enabled/*.conf, /etc/httpd/conf/httpd.conf, /etc/httpd/conf.d/*.conf]
+    pattern: '^\s*ServerTokens\s+(\w+)'
+  assert: {op: in, values: [Prod, ProductOnly], missing: fail}
+  offensive: {mitre: [T1592]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7, SI-11], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set "ServerTokens Prod", es: Define "ServerTokens Prod"}
+  references:
+    - {title: "Apache: ServerTokens", url: "https://httpd.apache.org/docs/2.4/mod/core.html#servertokens"}
+
+- id: WEB-004
+  title: {en: Apache shows a server signature on error pages, es: Apache muestra su firma en las páginas de error}
+  check: {en: "Checking Apache ServerSignature", es: "Revisando ServerSignature de Apache"}
+  platforms: [linux]
+  severity: low
+  category: webserver
+  when:
+    source: {type: file, paths: [/etc/apache2/apache2.conf, /etc/httpd/conf/httpd.conf]}
+    assert: {op: exists}
+    reason: {en: Apache is not installed, es: Apache no está instalado}
+  source:
+    type: file
+    paths: [/etc/apache2/apache2.conf, /etc/apache2/conf-enabled/*.conf, /etc/httpd/conf/httpd.conf, /etc/httpd/conf.d/*.conf]
+    pattern: '^\s*ServerSignature\s+(\w+)'
+  assert: {op: equals, value: "Off", missing: pass}
+  offensive: {mitre: [T1592]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7, SI-11], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set "ServerSignature Off", es: Define "ServerSignature Off"}
+  references:
+    - {title: "Apache: ServerSignature", url: "https://httpd.apache.org/docs/2.4/mod/core.html#serversignature"}
+
+- id: WEB-005
+  title: {en: Apache directory listing enabled, es: Listado de directorios habilitado en Apache}
+  check: {en: "Checking Apache Options Indexes", es: "Revisando Options Indexes de Apache"}
+  platforms: [linux]
+  severity: medium
+  category: webserver
+  when:
+    source: {type: file, paths: [/etc/apache2/apache2.conf, /etc/httpd/conf/httpd.conf]}
+    assert: {op: exists}
+    reason: {en: Apache is not installed, es: Apache no está instalado}
+  source:
+    type: file
+    paths: [/etc/apache2/apache2.conf, /etc/apache2/conf-enabled/*.conf, /etc/apache2/sites-enabled/*, /etc/httpd/conf/httpd.conf, /etc/httpd/conf.d/*.conf]
+    pattern: '^\s*Options\s+(?:[^#\n]*\s)?\+?Indexes\b'
+  assert: {op: empty}
+  offensive: {mitre: [T1083]}
+  compliance: {iso27001: [A.8.9, A.8.12], nist80053: [CM-7, AC-3], nistcsf: [PR.DS-01]}
+  remediation:
+    text: {en: Replace Indexes with -Indexes in every Options directive, es: Reemplaza Indexes por -Indexes en cada directiva Options}
+  references:
+    - {title: "Apache: Options", url: "https://httpd.apache.org/docs/2.4/mod/core.html#options"}
+
+- id: WEB-006
+  title: {en: Apache allows obsolete TLS/SSL protocols, es: Apache permite protocolos TLS/SSL obsoletos}
+  check: {en: "Checking Apache SSLProtocol", es: "Revisando SSLProtocol de Apache"}
+  platforms: [linux]
+  severity: medium
+  category: webserver
+  when:
+    source: {type: file, paths: [/etc/apache2/apache2.conf, /etc/httpd/conf/httpd.conf]}
+    assert: {op: exists}
+    reason: {en: Apache is not installed, es: Apache no está instalado}
+  source:
+    type: file
+    paths: [/etc/apache2/mods-enabled/ssl.conf, /etc/apache2/sites-enabled/*, /etc/httpd/conf.d/ssl.conf, /etc/httpd/conf/httpd.conf]
+    pattern: '^\s*SSLProtocol\s+[^#\n]*[\s+](SSLv3|TLSv1(?:\.1)?)(?:\s|$)'
+  assert: {op: empty}
+  offensive: {lateral: true, mitre: [T1557, T1040]}
+  compliance: {iso27001: [A.8.24], nist80053: [SC-8, SC-13], nistcsf: [PR.DS-02]}
+  remediation:
+    text: {en: Use "SSLProtocol -all +TLSv1.2 +TLSv1.3", es: Usa "SSLProtocol -all +TLSv1.2 +TLSv1.3"}
+  references:
+    - {title: "Apache mod_ssl: SSLProtocol", url: "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslprotocol"}
+    - {title: "Mozilla SSL Configuration Generator", url: "https://ssl-config.mozilla.org/"}
+
+- id: DB-001
+  title: {en: PostgreSQL allows "trust" authentication, es: PostgreSQL permite autenticación "trust"}
+  description:
+    en: A trust line lets anyone matching it connect as any database user, including the superuser, without a password.
+    es: Una línea trust permite a quien coincida conectarse como cualquier usuario de la base, incluido el superusuario, sin contraseña.
+  check: {en: "Checking PostgreSQL pg_hba.conf", es: "Revisando pg_hba.conf de PostgreSQL"}
+  platforms: [linux]
+  severity: high
+  category: databases
+  when:
+    source: {type: file, paths: [/etc/postgresql/*/main/pg_hba.conf, /var/lib/pgsql/data/pg_hba.conf, /var/lib/pgsql/*/data/pg_hba.conf]}
+    assert: {op: exists}
+    reason: {en: PostgreSQL is not installed, es: PostgreSQL no está instalado}
+  source:
+    type: file
+    paths: [/etc/postgresql/*/main/pg_hba.conf, /var/lib/pgsql/data/pg_hba.conf, /var/lib/pgsql/*/data/pg_hba.conf]
+    pattern: '^\s*(?:local|host\S*)\s+[^#\n]*\btrust\s*$'
+  assert: {op: empty}
+  offensive: {lateral: true, privesc: true, mitre: [T1078]}
+  compliance: {iso27001: [A.8.5], nist80053: [IA-2, AC-3], nistcsf: [PR.AA-03]}
+  remediation:
+    text: {en: Replace trust with scram-sha-256 (or peer for local socket access) and reload PostgreSQL, es: Reemplaza trust por scram-sha-256 (o peer para el socket local) y recarga PostgreSQL}
+  references:
+    - {title: "PostgreSQL: The pg_hba.conf File", url: "https://www.postgresql.org/docs/current/auth-pg-hba-conf.html"}
+
+- id: DB-002
+  title: {en: Redis protected mode disabled, es: Modo protegido de Redis deshabilitado}
+  check: {en: "Checking Redis protected-mode", es: "Revisando protected-mode de Redis"}
+  platforms: [linux]
+  severity: high
+  category: databases
+  when:
+    source: {type: file, paths: [/etc/redis/redis.conf, /etc/redis.conf]}
+    assert: {op: exists}
+    reason: {en: Redis is not installed, es: Redis no está instalado}
+  source: {type: file, paths: [/etc/redis/redis.conf, /etc/redis.conf], pattern: '^\s*protected-mode\s+(\w+)'}
+  assert: {op: equals, value: "yes", missing: pass}
+  offensive: {lateral: true, privesc: true, mitre: [T1190]}
+  compliance: {iso27001: [A.8.20, A.8.5], nist80053: [SC-7, IA-2], nistcsf: [PR.IR-01]}
+  remediation:
+    text: {en: Set "protected-mode yes" and bind to 127.0.0.1 or a private interface, es: Define "protected-mode yes" y enlaza a 127.0.0.1 o una interfaz privada}
+  references:
+    - {title: "Redis security", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/security/"}
+
+- id: DB-003
+  title: {en: Redis has no password or ACL users, es: Redis no tiene contraseña ni usuarios ACL}
+  check: {en: "Checking Redis authentication", es: "Revisando autenticación de Redis"}
+  platforms: [linux]
+  severity: medium
+  category: databases
+  when:
+    source: {type: file, paths: [/etc/redis/redis.conf, /etc/redis.conf]}
+    assert: {op: exists}
+    reason: {en: Redis is not installed, es: Redis no está instalado}
+  source:
+    type: file
+    paths: [/etc/redis/redis.conf, /etc/redis.conf, /etc/redis/users.acl]
+    pattern: '^\s*(?:requirepass\s+\S+|user\s+\S+\s+[^#\n]*\bon\b)'
+  assert: {op: exists}
+  offensive: {lateral: true, mitre: [T1190]}
+  compliance: {iso27001: [A.8.5], nist80053: [IA-2], nistcsf: [PR.AA-03]}
+  remediation:
+    text: {en: Configure ACL users (or requirepass) with strong secrets, es: Configura usuarios ACL (o requirepass) con secretos robustos}
+  references:
+    - {title: "Redis security", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/security/"}
+
+- id: DB-004
+  title: {en: MongoDB authorization disabled, es: Autorización de MongoDB deshabilitada}
+  check: {en: "Checking MongoDB authorization", es: "Revisando autorización de MongoDB"}
+  platforms: [linux]
+  severity: high
+  category: databases
+  when:
+    source: {type: file, path: /etc/mongod.conf}
+    assert: {op: exists}
+    reason: {en: MongoDB is not installed, es: MongoDB no está instalado}
+  source: {type: file, path: /etc/mongod.conf, pattern: '^\s*authorization:\s*["'']?(\w+)'}
+  assert: {op: equals, value: enabled, missing: fail}
+  offensive: {lateral: true, mitre: [T1190]}
+  compliance: {iso27001: [A.8.5], nist80053: [IA-2, AC-3], nistcsf: [PR.AA-03]}
+  remediation:
+    text: {en: "Set security.authorization: enabled in /etc/mongod.conf and create admin users", es: "Define security.authorization: enabled en /etc/mongod.conf y crea usuarios administradores"}
+  references:
+    - {title: "MongoDB security checklist", url: "https://www.mongodb.com/docs/manual/administration/security-checklist/"}
+
+- id: PHP-001
+  title: {en: PHP reveals its version (expose_php), es: PHP revela su versión (expose_php)}
+  check: {en: "Checking PHP expose_php", es: "Revisando expose_php de PHP"}
+  platforms: [linux]
+  severity: low
+  category: php
+  when:
+    source: {type: file, paths: [/etc/php/*/*/php.ini, /etc/php.ini]}
+    assert: {op: exists}
+    reason: {en: PHP is not installed, es: PHP no está instalado}
+  source: {type: file, paths: [/etc/php/*/*/php.ini, /etc/php.ini], pattern: '^\s*expose_php\s*=\s*(\S+)'}
+  assert: {op: none_match, value: '(?i)^(on|1|true|yes)$'}
+  offensive: {mitre: [T1592]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7, SI-11], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set expose_php = Off in every php.ini, es: Define expose_php = Off en cada php.ini}
+  references:
+    - {title: "PHP: expose_php", url: "https://www.php.net/manual/en/ini.core.php#ini.expose-php"}
+
+- id: PHP-002
+  title: {en: PHP allows remote file inclusion (allow_url_include), es: PHP permite inclusión remota de archivos (allow_url_include)}
+  check: {en: "Checking PHP allow_url_include", es: "Revisando allow_url_include de PHP"}
+  platforms: [linux]
+  severity: high
+  category: php
+  when:
+    source: {type: file, paths: [/etc/php/*/*/php.ini, /etc/php.ini]}
+    assert: {op: exists}
+    reason: {en: PHP is not installed, es: PHP no está instalado}
+  source: {type: file, paths: [/etc/php/*/*/php.ini, /etc/php.ini], pattern: '^\s*allow_url_include\s*=\s*(\S+)'}
+  assert: {op: none_match, value: '(?i)^(on|1|true|yes)$'}
+  offensive: {lateral: true, mitre: [T1190, T1505.003]}
+  compliance: {iso27001: [A.8.9, A.8.28], nist80053: [CM-7], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set allow_url_include = Off, es: Define allow_url_include = Off}
+  references:
+    - {title: "PHP: allow_url_include", url: "https://www.php.net/manual/en/filesystem.configuration.php#ini.allow-url-include"}
+
+- id: PHP-003
+  title: {en: PHP displays errors to visitors, es: PHP muestra errores a los visitantes}
+  check: {en: "Checking PHP display_errors", es: "Revisando display_errors de PHP"}
+  platforms: [linux]
+  severity: low
+  category: php
+  when:
+    source: {type: file, paths: [/etc/php/*/*/php.ini, /etc/php.ini]}
+    assert: {op: exists}
+    reason: {en: PHP is not installed, es: PHP no está instalado}
+  source: {type: file, paths: [/etc/php/*/*/php.ini, /etc/php.ini], pattern: '^\s*display_errors\s*=\s*(\S+)'}
+  assert: {op: none_match, value: '(?i)^(on|1|true|yes|stdout)$'}
+  offensive: {mitre: [T1592]}
+  compliance: {iso27001: [A.8.9], nist80053: [SI-11], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set display_errors = Off and log_errors = On in production, es: Define display_errors = Off y log_errors = On en producción}
+  references:
+    - {title: "PHP: display_errors", url: "https://www.php.net/manual/en/errorfunc.configuration.php#ini.display-errors"}
+
+- id: SNMP-001
+  title: {en: SNMP uses default community strings, es: SNMP usa comunidades por defecto}
+  check: {en: "Checking SNMP communities", es: "Revisando comunidades SNMP"}
+  platforms: [linux]
+  severity: high
+  category: snmp
+  when:
+    source: {type: file, path: /etc/snmp/snmpd.conf}
+    assert: {op: exists}
+    reason: {en: snmpd is not installed, es: snmpd no está instalado}
+  source:
+    type: file
+    path: /etc/snmp/snmpd.conf
+    pattern: '^\s*(?:rocommunity6?|rwcommunity6?)\s+(?:public|private)\b|^\s*com2sec6?\s+\S+\s+\S+\s+(?:public|private)\b'
+  assert: {op: empty}
+  offensive: {lateral: true, mitre: [T1602.001]}
+  compliance: {iso27001: [A.8.5, A.8.20], nist80053: [IA-5, CM-6], nistcsf: [PR.AA-01]}
+  remediation:
+    text: {en: Use SNMPv3 with authPriv users, or at least non-default communities restricted to the management network, es: Usa SNMPv3 con usuarios authPriv, o al menos comunidades no predeterminadas limitadas a la red de gestión}
+  references:
+    - {title: "snmpd.conf(5)", url: "https://www.net-snmp.org/docs/man/snmpd.conf.html"}
+
+- id: BAN-001
+  title: {en: Login banner reveals OS details, es: El banner de inicio revela detalles del sistema}
+  check: {en: "Checking /etc/issue and /etc/issue.net", es: "Revisando /etc/issue y /etc/issue.net"}
+  platforms: [linux]
+  severity: low
+  category: banners
+  source:
+    type: file
+    paths: [/etc/issue, /etc/issue.net]
+    pattern: '\\[mrsv]|(?i:ubuntu|debian|centos|red hat|rocky|alma|suse|fedora|kernel)'
+  assert: {op: empty}
+  offensive: {mitre: [T1592]}
+  compliance: {iso27001: [A.8.9], nist80053: [AC-8], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Replace /etc/issue and /etc/issue.net with an authorized-use-only notice without OS or kernel details, es: Reemplaza /etc/issue y /etc/issue.net por un aviso de uso autorizado sin detalles del sistema ni del kernel}
+  references:
+    - {title: "issue(5)", url: "https://man7.org/linux/man-pages/man5/issue.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}

@@ -204,13 +204,17 @@ func (o LynisOptions) StatusWord(f engine.Finding) (string, string) {
 
 // sectionOrder follows Lynis' category order, with AurorLinux's offensive
 // sections (privilege escalation, credentials) at the end.
-var sectionOrder = []string{"platform", "accounts", "privileges", "filesystem", "network", "ssh",
-	"logging", "patching", "encryption", "kernel", "privesc", "credentials"}
+var sectionOrder = []string{"boot", "platform", "accounts", "privileges", "auth", "filesystems", "storage",
+	"network", "patching", "webserver", "ssh", "snmp", "databases", "php", "logging", "banners", "time",
+	"encryption", "integrity", "malware", "filesystem", "homedirs", "kernel", "privesc", "credentials"}
 
-var sectionKey = map[string]string{"platform": "sec_frameworks", "accounts": "sec_users", "privileges": "sec_users",
-	"filesystem": "sec_perms", "network": "sec_network", "ssh": "sec_ssh", "logging": "sec_logging",
-	"patching": "sec_packages", "encryption": "sec_crypto", "kernel": "sec_kernel", "privesc": "sec_privesc",
-	"credentials": "sec_creds"}
+var sectionKey = map[string]string{"boot": "sec_boot", "platform": "sec_frameworks", "accounts": "sec_users",
+	"privileges": "sec_users", "auth": "sec_users", "filesystems": "sec_fs", "storage": "sec_storage",
+	"network": "sec_network", "patching": "sec_packages", "webserver": "sec_web", "ssh": "sec_ssh",
+	"snmp": "sec_snmp", "databases": "sec_db", "php": "sec_php", "logging": "sec_logging",
+	"banners": "sec_banners", "time": "sec_time", "encryption": "sec_crypto", "integrity": "sec_integrity",
+	"malware": "sec_malware", "filesystem": "sec_perms", "homedirs": "sec_homes", "kernel": "sec_kernel",
+	"privesc": "sec_privesc", "credentials": "sec_creds"}
 
 // SectionGroup is one "[+] Section" with its findings in execution order.
 type SectionGroup struct {

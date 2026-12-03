@@ -26,6 +26,8 @@ var sshdDefaults = map[string]string{
 	"ignorerhosts":            "yes",
 	"clientaliveinterval":     "0",
 	"pubkeyauthentication":    "yes",
+	"loglevel":                "info",
+	"banner":                  "none",
 }
 
 func (s *Store) loadSSHD() {

@@ -278,3 +278,138 @@
   references:
     - {title: "sshd_config(5): PermitUserEnvironment", url: "https://man.openbsd.org/sshd_config#PermitUserEnvironment"}
     - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: SSH-010
+  title: {en: No SSH login banner, es: Sin banner de inicio de sesión SSH}
+  check: {en: "OpenSSH option: Banner", es: "Opción OpenSSH: Banner"}
+  platforms: [linux, darwin]
+  severity: low
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: banner}
+  assert: {op: not_equals, value: none, missing: fail}
+  compliance: {iso27001: [A.8.9], nist80053: [AC-8], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Point "Banner /etc/issue.net" to an authorized-use-only notice, es: Configura "Banner /etc/issue.net" con un aviso de uso autorizado}
+    script: set_sshd Banner /etc/issue.net
+  references:
+    - {title: "sshd_config(5): Banner", url: "https://man.openbsd.org/sshd_config#Banner"}
+
+- id: SSH-011
+  title: {en: Idle SSH sessions are never checked, es: Las sesiones SSH inactivas nunca se verifican}
+  check: {en: "OpenSSH option: ClientAliveInterval", es: "Opción OpenSSH: ClientAliveInterval"}
+  platforms: [linux, darwin]
+  severity: low
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: clientaliveinterval}
+  assert: {op: gte, value: "1"}
+  compliance: {iso27001: [A.8.5], nist80053: [AC-12], nistcsf: [PR.AA-03]}
+  remediation:
+    text: {en: Set ClientAliveInterval 300 and ClientAliveCountMax 3, es: Define ClientAliveInterval 300 y ClientAliveCountMax 3}
+    script: set_sshd ClientAliveInterval 300
+  references:
+    - {title: "sshd_config(5): ClientAliveInterval", url: "https://man.openbsd.org/sshd_config#ClientAliveInterval"}
+
+- id: SSH-012
+  title: {en: SSH agent forwarding enabled, es: Reenvío del agente SSH habilitado}
+  description:
+    en: With agent forwarding, root (or an attacker) on this host can use the keys of every user who connects with ssh -A.
+    es: Con el reenvío del agente, root (o un atacante) en este equipo puede usar las llaves de cada usuario que se conecta con ssh -A.
+  check: {en: "OpenSSH option: AllowAgentForwarding", es: "Opción OpenSSH: AllowAgentForwarding"}
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: allowagentforwarding}
+  assert: {op: equals, value: "no"}
+  offensive: {lateral: true, mitre: [T1563.001]}
+  compliance: {iso27001: [A.8.20], nist80053: [CM-7], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set AllowAgentForwarding no (use ProxyJump instead of ssh -A), es: Define AllowAgentForwarding no (usa ProxyJump en lugar de ssh -A)}
+    script: set_sshd AllowAgentForwarding no
+  references:
+    - {title: "sshd_config(5): AllowAgentForwarding", url: "https://man.openbsd.org/sshd_config#AllowAgentForwarding"}
+
+- id: SSH-013
+  title: {en: SSH host-based authentication enabled, es: Autenticación SSH basada en host habilitada}
+  check: {en: "OpenSSH option: HostbasedAuthentication", es: "Opción OpenSSH: HostbasedAuthentication"}
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: hostbasedauthentication}
+  assert: {op: equals, value: "no"}
+  offensive: {lateral: true, mitre: [T1021.004]}
+  compliance: {iso27001: [A.8.5], nist80053: [IA-2], nistcsf: [PR.AA-03]}
+  remediation:
+    text: {en: Set HostbasedAuthentication no, es: Define HostbasedAuthentication no}
+    script: set_sshd HostbasedAuthentication no
+  references:
+    - {title: "sshd_config(5): HostbasedAuthentication", url: "https://man.openbsd.org/sshd_config#HostbasedAuthentication"}
+
+- id: SSH-014
+  title: {en: SSH honors .rhosts files, es: SSH acepta archivos .rhosts}
+  check: {en: "OpenSSH option: IgnoreRhosts", es: "Opción OpenSSH: IgnoreRhosts"}
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: ignorerhosts}
+  assert: {op: equals, value: "yes"}
+  offensive: {lateral: true, mitre: [T1021.004]}
+  compliance: {iso27001: [A.8.5], nist80053: [IA-2], nistcsf: [PR.AA-03]}
+  remediation:
+    text: {en: Set IgnoreRhosts yes, es: Define IgnoreRhosts yes}
+    script: set_sshd IgnoreRhosts yes
+  references:
+    - {title: "sshd_config(5): IgnoreRhosts", url: "https://man.openbsd.org/sshd_config#IgnoreRhosts"}
+
+- id: SSH-015
+  title: {en: SSH logging level too low, es: Nivel de registro de SSH demasiado bajo}
+  check: {en: "OpenSSH option: LogLevel", es: "Opción OpenSSH: LogLevel"}
+  platforms: [linux, darwin]
+  severity: low
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: loglevel}
+  assert: {op: in, values: [info, verbose]}
+  offensive: {mitre: [T1562.006]}
+  compliance: {iso27001: [A.8.15], nist80053: [AU-2], nistcsf: [DE.CM-01]}
+  remediation:
+    text: {en: Set LogLevel VERBOSE to record key fingerprints on login, es: Define LogLevel VERBOSE para registrar la huella de la llave en cada acceso}
+    script: set_sshd LogLevel VERBOSE
+  references:
+    - {title: "sshd_config(5): LogLevel", url: "https://man.openbsd.org/sshd_config#LogLevel"}
+
+- id: SSH-016
+  title: {en: Weak SSH MAC algorithms enabled, es: Algoritmos MAC débiles habilitados en SSH}
+  check: {en: "OpenSSH option: MACs", es: "Opción OpenSSH: MACs"}
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: macs}
+  assert: {op: none_match, value: '(?:^|,)(?:hmac-md5[^,]*|hmac-sha1(?:-96)?(?:-etm@openssh\.com)?|umac-64[^,]*|hmac-ripemd160[^,]*)(?:,|$)'}
+  compliance: {iso27001: [A.8.24], nist80053: [SC-8, SC-13], nistcsf: [PR.DS-02]}
+  remediation:
+    text: {en: Restrict MACs to the SHA-2 ETM family, es: Restringe MACs a la familia SHA-2 ETM}
+    script: set_sshd MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
+  references:
+    - {title: "sshd_config(5): MACs", url: "https://man.openbsd.org/sshd_config#MACs"}
+
+- id: SSH-017
+  title: {en: Weak SSH key exchange algorithms enabled, es: Algoritmos de intercambio de llaves débiles en SSH}
+  check: {en: "OpenSSH option: KexAlgorithms", es: "Opción OpenSSH: KexAlgorithms"}
+  platforms: [linux, darwin]
+  severity: medium
+  category: ssh
+  when: *ssh_exposed
+  source: {type: sshd, key: kexalgorithms}
+  assert: {op: none_match, value: '(?:^|,)(?:diffie-hellman-group1-sha1|diffie-hellman-group14-sha1|diffie-hellman-group-exchange-sha1)(?:,|$)'}
+  compliance: {iso27001: [A.8.24], nist80053: [SC-8, SC-13], nistcsf: [PR.DS-02]}
+  remediation:
+    text: {en: Remove SHA-1 based key exchanges from KexAlgorithms, es: Quita los intercambios de llaves basados en SHA-1 de KexAlgorithms}
+    script: set_sshd KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+  references:
+    - {title: "sshd_config(5): KexAlgorithms", url: "https://man.openbsd.org/sshd_config#KexAlgorithms"}

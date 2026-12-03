@@ -1,0 +1,344 @@
+# Linux file systems, home directories, storage and extra kernel/network sysctls (Lynis: FILE, HOME, STRG, KRNL, NETW).
+- id: FS-007
+  title: {en: /home is not mounted with nodev, es: /home no está montado con nodev}
+  check: {en: "Checking /home mount options (nodev)", es: "Revisando montaje de /home (nodev)"}
+  platforms: [linux]
+  severity: low
+  category: filesystems
+  source: {type: command, cmd: [findmnt, -n, -o, OPTIONS, /home]}
+  assert: {op: regex, value: '(^|,)nodev(,|$)', missing: skip}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Add nodev to the /home entry in /etc/fstab and remount, es: Agrega nodev a la entrada de /home en /etc/fstab y vuelve a montar}
+  references:
+    - {title: "mount(8): nodev, nosuid, noexec", url: "https://man7.org/linux/man-pages/man8/mount.8.html"}
+    - {title: "findmnt(8)", url: "https://man7.org/linux/man-pages/man8/findmnt.8.html"}
+
+- id: FS-008
+  title: {en: /var/tmp is not mounted with noexec, es: /var/tmp no está montado con noexec}
+  check: {en: "Checking /var/tmp mount options (noexec)", es: "Revisando montaje de /var/tmp (noexec)"}
+  platforms: [linux]
+  severity: low
+  category: filesystems
+  source: {type: command, cmd: [findmnt, -n, -o, OPTIONS, /var/tmp]}
+  assert: {op: regex, value: '(^|,)noexec(,|$)', missing: skip}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: "Mount /var/tmp with nodev,nosuid,noexec (or bind it to /tmp)", es: "Monta /var/tmp con nodev,nosuid,noexec (o enlázalo a /tmp)"}
+  references:
+    - {title: "mount(8): nodev, nosuid, noexec", url: "https://man7.org/linux/man-pages/man8/mount.8.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-009
+  title: {en: /dev/shm allows executing files, es: /dev/shm permite ejecutar archivos}
+  description:
+    en: Shared memory is world-writable; without noexec it is a favorite place to drop and run payloads.
+    es: La memoria compartida tiene escritura global; sin noexec es un lugar favorito para dejar y ejecutar payloads.
+  check: {en: "Checking /dev/shm mount options (noexec)", es: "Revisando montaje de /dev/shm (noexec)"}
+  platforms: [linux]
+  severity: medium
+  category: filesystems
+  source: {type: command, cmd: [findmnt, -n, -o, OPTIONS, /dev/shm]}
+  assert: {op: regex, value: '(^|,)noexec(,|$)', missing: skip}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: "Add to /etc/fstab: tmpfs /dev/shm tmpfs defaults,nodev,nosuid,noexec 0 0 — then mount -o remount /dev/shm", es: "Agrega en /etc/fstab: tmpfs /dev/shm tmpfs defaults,nodev,nosuid,noexec 0 0 — y luego mount -o remount /dev/shm"}
+  references:
+    - {title: "mount(8): nodev, nosuid, noexec", url: "https://man7.org/linux/man-pages/man8/mount.8.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-010
+  title: {en: /dev/shm allows SUID binaries, es: /dev/shm permite binarios SUID}
+  check: {en: "Checking /dev/shm mount options (nosuid)", es: "Revisando montaje de /dev/shm (nosuid)"}
+  platforms: [linux]
+  severity: low
+  category: filesystems
+  source: {type: command, cmd: [findmnt, -n, -o, OPTIONS, /dev/shm]}
+  assert: {op: regex, value: '(^|,)nosuid(,|$)', missing: skip}
+  offensive: {privesc: true, mitre: [T1548.001]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: "Mount /dev/shm with nodev,nosuid,noexec", es: "Monta /dev/shm con nodev,nosuid,noexec"}
+  references:
+    - {title: "mount(8): nodev, nosuid, noexec", url: "https://man7.org/linux/man-pages/man8/mount.8.html"}
+
+- id: FS-011
+  title: {en: /tmp allows SUID binaries, es: /tmp permite binarios SUID}
+  check: {en: "Checking /tmp mount options (nosuid)", es: "Revisando montaje de /tmp (nosuid)"}
+  platforms: [linux]
+  severity: low
+  category: filesystems
+  source: {type: command, cmd: [findmnt, -n, -o, OPTIONS, /tmp]}
+  assert: {op: regex, value: '(^|,)nosuid(,|$)', missing: skip}
+  offensive: {privesc: true, mitre: [T1548.001]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-7], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: "Mount /tmp with nodev,nosuid,noexec", es: "Monta /tmp con nodev,nosuid,noexec"}
+  references:
+    - {title: "mount(8): nodev, nosuid, noexec", url: "https://man7.org/linux/man-pages/man8/mount.8.html"}
+
+- id: FS-012
+  title: {en: World-writable directories without the sticky bit, es: Directorios con escritura global sin sticky bit}
+  description:
+    en: In a world-writable directory without the sticky bit, any user can delete or replace other users' files.
+    es: En un directorio con escritura global sin sticky bit, cualquier usuario puede borrar o reemplazar archivos de otros.
+  check: {en: "Checking sticky bit on world-writable dirs", es: "Revisando sticky bit en directorios globales"}
+  platforms: [linux]
+  severity: medium
+  category: filesystem
+  source:
+    type: command
+    cmd: [sh, -c, "find / -xdev -type d -perm -0002 ! -perm -1000 -print 2>/dev/null | head -50"]
+  assert: {op: empty}
+  offensive: {privesc: true, persistence: true, mitre: [T1222.002]}
+  compliance: {iso27001: [A.8.3], nist80053: [AC-3, CM-6], nistcsf: [PR.DS-01]}
+  remediation:
+    text: {en: "Set the sticky bit (chmod +t <dir>) or remove world write (chmod o-w <dir>)", es: "Activa el sticky bit (chmod +t <dir>) o quita la escritura global (chmod o-w <dir>)"}
+  references:
+    - {title: "find(1): -perm", url: "https://man7.org/linux/man-pages/man1/find.1.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: FS-013
+  title: {en: Files without a valid owner or group, es: Archivos sin dueño o grupo válido}
+  description:
+    en: Orphaned files are silently inherited by any account later created with that UID/GID.
+    es: Los archivos huérfanos los hereda en silencio cualquier cuenta que se cree después con ese UID/GID.
+  check: {en: "Checking unowned files", es: "Buscando archivos sin dueño"}
+  platforms: [linux]
+  severity: low
+  category: filesystem
+  requires_root: true
+  source:
+    type: command
+    cmd: [sh, -c, "find / -xdev \\( -nouser -o -nogroup \\) -print 2>/dev/null | head -50"]
+  assert: {op: empty}
+  offensive: {persistence: true, mitre: [T1222.002]}
+  compliance: {iso27001: [A.8.3], nist80053: [AC-3], nistcsf: [PR.DS-01]}
+  remediation:
+    text: {en: Assign the files to an existing owner (chown) or remove them, es: Asigna los archivos a un dueño existente (chown) o elimínalos}
+  references:
+    - {title: "find(1): -nouser, -nogroup", url: "https://man7.org/linux/man-pages/man1/find.1.html"}
+
+- id: FS-014
+  title: {en: /etc/group permissions too open, es: Permisos de /etc/group demasiado abiertos}
+  check: {en: "Checking permissions of /etc/group", es: "Revisando permisos de /etc/group"}
+  platforms: [linux]
+  severity: medium
+  category: filesystem
+  source: {type: file_stat, path: /etc/group, key: mode}
+  assert: {op: mode_max, value: "0644"}
+  offensive: {privesc: true, mitre: [T1222.002]}
+  compliance: {iso27001: [A.8.3], nist80053: [AC-3], nistcsf: [PR.DS-01]}
+  remediation:
+    text: {en: chmod 644 /etc/group, es: chmod 644 /etc/group}
+    script: chmod 644 /etc/group
+  references:
+    - {title: "group(5)", url: "https://man7.org/linux/man-pages/man5/group.5.html"}
+
+- id: FS-015
+  title: {en: /etc/gshadow permissions too open, es: Permisos de /etc/gshadow demasiado abiertos}
+  check: {en: "Checking permissions of /etc/gshadow", es: "Revisando permisos de /etc/gshadow"}
+  platforms: [linux]
+  severity: medium
+  category: filesystem
+  source: {type: file_stat, path: /etc/gshadow, key: mode}
+  assert: {op: mode_max, value: "0640"}
+  offensive: {privesc: true, mitre: [T1003.008]}
+  compliance: {iso27001: [A.8.3, A.5.17], nist80053: [AC-3, IA-5], nistcsf: [PR.DS-01]}
+  remediation:
+    text: {en: chmod 640 /etc/gshadow (owner root), es: chmod 640 /etc/gshadow (dueño root)}
+    script: chmod 640 /etc/gshadow
+  references:
+    - {title: "gshadow(5)", url: "https://man7.org/linux/man-pages/man5/gshadow.5.html"}
+
+- id: HOME-001
+  title: {en: Home directories accessible by other users, es: Directorios personales accesibles por otros usuarios}
+  description:
+    en: Home directories with permissions for "others" expose SSH keys, histories and configuration files to every local user.
+    es: Los directorios personales con permisos para "otros" exponen llaves SSH, historiales y configuraciones a todos los usuarios locales.
+  check: {en: "Checking home directory permissions", es: "Revisando permisos de directorios personales"}
+  platforms: [linux]
+  severity: medium
+  category: homedirs
+  source: {type: command, cmd: [sh, -c, "find /home -mindepth 1 -maxdepth 1 -type d -perm /o+rwx 2>/dev/null"]}
+  assert: {op: empty}
+  offensive: {lateral: true, mitre: [T1552.001]}
+  compliance: {iso27001: [A.8.3], nist80053: [AC-3], nistcsf: [PR.DS-01]}
+  remediation:
+    text: {en: chmod 750 (or 700) each home directory, es: Aplica chmod 750 (o 700) a cada directorio personal}
+    script: find /home -mindepth 1 -maxdepth 1 -type d -perm /o+rwx -exec chmod o-rwx {} +
+  references:
+    - {title: "find(1): -perm", url: "https://man7.org/linux/man-pages/man1/find.1.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: HOME-002
+  title: {en: rhosts / hosts.equiv trust files present, es: Archivos de confianza rhosts / hosts.equiv presentes}
+  description:
+    en: .rhosts, .shosts and hosts.equiv grant password-less access based on host names.
+    es: .rhosts, .shosts y hosts.equiv otorgan acceso sin contraseña según el nombre del equipo.
+  check: {en: "Checking .rhosts / hosts.equiv", es: "Buscando .rhosts / hosts.equiv"}
+  platforms: [linux]
+  severity: high
+  category: homedirs
+  source:
+    type: command
+    cmd: [sh, -c, "ls /etc/hosts.equiv /etc/shosts.equiv 2>/dev/null; find /root /home -maxdepth 2 \\( -name .rhosts -o -name .shosts \\) 2>/dev/null"]
+  assert: {op: empty}
+  offensive: {lateral: true, mitre: [T1021]}
+  compliance: {iso27001: [A.8.5, A.8.20], nist80053: [IA-2, AC-3], nistcsf: [PR.AA-03]}
+  remediation:
+    text: {en: Delete the files and keep IgnoreRhosts yes / HostbasedAuthentication no in sshd, es: Elimina los archivos y mantén IgnoreRhosts yes / HostbasedAuthentication no en sshd}
+  references:
+    - {title: "hosts.equiv(5)", url: "https://man7.org/linux/man-pages/man5/hosts.equiv.5.html"}
+
+- id: USB-001
+  title: {en: USB mass storage is not disabled, es: El almacenamiento USB no está deshabilitado}
+  check: {en: "Checking usb-storage module", es: "Revisando módulo usb-storage"}
+  platforms: [linux]
+  severity: low
+  category: storage
+  source:
+    type: file
+    paths: [/etc/modprobe.d/*.conf]
+    pattern: '^\s*(?:install\s+usb[-_]storage\s+/bin/(?:true|false)|blacklist\s+usb[-_]storage)'
+  assert: {op: exists}
+  offensive: {mitre: [T1052.001, T1091]}
+  compliance: {iso27001: [A.7.10, A.8.12], nist80053: [MP-7], nistcsf: [PR.DS-01]}
+  remediation:
+    text:
+      en: On servers, add "install usb-storage /bin/false" and "blacklist usb-storage" to /etc/modprobe.d/usb-storage.conf.
+      es: En servidores, agrega "install usb-storage /bin/false" y "blacklist usb-storage" en /etc/modprobe.d/usb-storage.conf.
+    script: printf 'install usb-storage /bin/false\nblacklist usb-storage\n' > /etc/modprobe.d/usb-storage.conf
+  references:
+    - {title: "modprobe.d(5)", url: "https://man7.org/linux/man-pages/man5/modprobe.d.5.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: KRN-011
+  title: {en: SUID programs can dump core, es: Los programas SUID pueden generar volcados de memoria}
+  description:
+    en: Core dumps of privileged processes can leak passwords, keys and hashes to disk.
+    es: Los volcados de memoria de procesos privilegiados pueden dejar contraseñas, llaves y hashes en disco.
+  check: {en: "fs.suid_dumpable (exp: 0)", es: "fs.suid_dumpable (esp: 0)"}
+  platforms: [linux]
+  severity: medium
+  category: kernel
+  source: {type: sysctl, key: fs.suid_dumpable}
+  assert: {op: equals, value: "0"}
+  offensive: {privesc: true, mitre: [T1003]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-6, SI-11], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set fs.suid_dumpable = 0 and "* hard core 0" in /etc/security/limits.conf, es: Define fs.suid_dumpable = 0 y "* hard core 0" en /etc/security/limits.conf}
+    script: set_sysctl fs.suid_dumpable 0
+  references:
+    - {title: "fs.suid_dumpable", url: "https://docs.kernel.org/admin-guide/sysctl/fs.html#suid-dumpable"}
+
+- id: KRN-012
+  title: {en: FIFO protection disabled, es: Protección de FIFOs deshabilitada}
+  check: {en: "fs.protected_fifos (exp: >=1)", es: "fs.protected_fifos (esp: >=1)"}
+  platforms: [linux]
+  severity: low
+  category: kernel
+  source: {type: sysctl, key: fs.protected_fifos}
+  assert: {op: gte, value: "1", missing: skip}
+  offensive: {privesc: true, mitre: [T1068]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-6], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set fs.protected_fifos = 2, es: Define fs.protected_fifos = 2}
+    script: set_sysctl fs.protected_fifos 2
+  references:
+    - {title: "fs.protected_fifos", url: "https://docs.kernel.org/admin-guide/sysctl/fs.html#protected-fifos"}
+
+- id: KRN-013
+  title: {en: Regular-file protection in sticky dirs disabled, es: Protección de archivos en directorios sticky deshabilitada}
+  check: {en: "fs.protected_regular (exp: >=1)", es: "fs.protected_regular (esp: >=1)"}
+  platforms: [linux]
+  severity: low
+  category: kernel
+  source: {type: sysctl, key: fs.protected_regular}
+  assert: {op: gte, value: "1", missing: skip}
+  offensive: {privesc: true, mitre: [T1068]}
+  compliance: {iso27001: [A.8.9], nist80053: [CM-6], nistcsf: [PR.PS-01]}
+  remediation:
+    text: {en: Set fs.protected_regular = 2, es: Define fs.protected_regular = 2}
+    script: set_sysctl fs.protected_regular 2
+  references:
+    - {title: "fs.protected_regular", url: "https://docs.kernel.org/admin-guide/sysctl/fs.html#protected-regular"}
+
+- id: KRN-014
+  title: {en: Host sends ICMP redirects, es: El equipo envía redirecciones ICMP}
+  check: {en: "net.ipv4.conf.all.send_redirects (exp: 0)", es: "net.ipv4.conf.all.send_redirects (esp: 0)"}
+  platforms: [linux]
+  severity: low
+  category: network
+  source: {type: sysctl, key: net.ipv4.conf.all.send_redirects}
+  assert: {op: equals, value: "0"}
+  offensive: {lateral: true, mitre: [T1557]}
+  compliance: {iso27001: [A.8.20], nist80053: [SC-7], nistcsf: [PR.IR-01]}
+  remediation:
+    text: {en: Set net.ipv4.conf.all.send_redirects = 0 unless this host is a router, es: Define net.ipv4.conf.all.send_redirects = 0 salvo que el equipo sea router}
+    script: set_sysctl net.ipv4.conf.all.send_redirects 0
+  references:
+    - {title: "Linux kernel docs: IP sysctl", url: "https://docs.kernel.org/networking/ip-sysctl.html"}
+    - {title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks"}
+
+- id: KRN-015
+  title: {en: Source-routed packets accepted, es: Se aceptan paquetes con enrutamiento de origen}
+  check: {en: "net.ipv4.conf.all.accept_source_route (exp: 0)", es: "net.ipv4.conf.all.accept_source_route (esp: 0)"}
+  platforms: [linux]
+  severity: low
+  category: network
+  source: {type: sysctl, key: net.ipv4.conf.all.accept_source_route}
+  assert: {op: equals, value: "0"}
+  offensive: {lateral: true, mitre: [T1557]}
+  compliance: {iso27001: [A.8.20], nist80053: [SC-7], nistcsf: [PR.IR-01]}
+  remediation:
+    text: {en: Set net.ipv4.conf.all.accept_source_route = 0, es: Define net.ipv4.conf.all.accept_source_route = 0}
+    script: set_sysctl net.ipv4.conf.all.accept_source_route 0
+  references:
+    - {title: "Linux kernel docs: IP sysctl", url: "https://docs.kernel.org/networking/ip-sysctl.html"}
+
+- id: KRN-016
+  title: {en: Reverse path filtering disabled, es: Filtrado de ruta inversa deshabilitado}
+  check: {en: "net.ipv4.conf.all.rp_filter (exp: >=1)", es: "net.ipv4.conf.all.rp_filter (esp: >=1)"}
+  platforms: [linux]
+  severity: low
+  category: network
+  source: {type: sysctl, key: net.ipv4.conf.all.rp_filter}
+  assert: {op: gte, value: "1"}
+  offensive: {lateral: true, mitre: [T1557]}
+  compliance: {iso27001: [A.8.20], nist80053: [SC-7], nistcsf: [PR.IR-01]}
+  remediation:
+    text: {en: Set net.ipv4.conf.all.rp_filter = 1 (strict) or 2 (loose for multi-homed hosts), es: Define net.ipv4.conf.all.rp_filter = 1 (estricto) o 2 (flexible en equipos con varias interfaces)}
+    script: set_sysctl net.ipv4.conf.all.rp_filter 1
+  references:
+    - {title: "Linux kernel docs: IP sysctl", url: "https://docs.kernel.org/networking/ip-sysctl.html"}
+
+- id: KRN-017
+  title: {en: Host answers broadcast pings, es: El equipo responde pings de broadcast}
+  check: {en: "net.ipv4.icmp_echo_ignore_broadcasts (exp: 1)", es: "net.ipv4.icmp_echo_ignore_broadcasts (esp: 1)"}
+  platforms: [linux]
+  severity: low
+  category: network
+  source: {type: sysctl, key: net.ipv4.icmp_echo_ignore_broadcasts}
+  assert: {op: equals, value: "1"}
+  compliance: {iso27001: [A.8.20], nist80053: [SC-7], nistcsf: [PR.IR-01]}
+  remediation:
+    text: {en: Set net.ipv4.icmp_echo_ignore_broadcasts = 1, es: Define net.ipv4.icmp_echo_ignore_broadcasts = 1}
+    script: set_sysctl net.ipv4.icmp_echo_ignore_broadcasts 1
+  references:
+    - {title: "Linux kernel docs: IP sysctl", url: "https://docs.kernel.org/networking/ip-sysctl.html"}
+
+- id: KRN-018
+  title: {en: Martian packets are not logged, es: No se registran paquetes "marcianos"}
+  check: {en: "net.ipv4.conf.all.log_martians (exp: 1)", es: "net.ipv4.conf.all.log_martians (esp: 1)"}
+  platforms: [linux]
+  severity: low
+  category: network
+  source: {type: sysctl, key: net.ipv4.conf.all.log_martians}
+  assert: {op: equals, value: "1"}
+  compliance: {iso27001: [A.8.15], nist80053: [AU-2], nistcsf: [DE.CM-01]}
+  remediation:
+    text: {en: Set net.ipv4.conf.all.log_martians = 1, es: Define net.ipv4.conf.all.log_martians = 1}
+    script: set_sysctl net.ipv4.conf.all.log_martians 1
+  references:
+    - {title: "Linux kernel docs: IP sysctl", url: "https://docs.kernel.org/networking/ip-sysctl.html"}
