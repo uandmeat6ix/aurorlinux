@@ -105,6 +105,7 @@ var msgs = map[string][2]string{
 	"not_applicable": {"not applicable on this platform", "no aplica en esta plataforma"},
 	"value_missing":  {"value not present", "valor no presente"},
 	"written":        {"Report written: %s", "Reporte generado: %s"},
+	"ai_written":     {"AI prompt written (paste or attach it to an AI assistant to get the fix commands): %s", "Prompt para IA generado (pégalo o adjúntalo en un asistente de IA para obtener los comandos de corrección): %s"},
 	"fix_written":    {"Remediation script written (REVIEW before running): %s", "Script de remediación generado (REVÍSALO antes de ejecutarlo): %s"},
 	"duration":       {"Completed in %s", "Completado en %s"},
 	"loaded":         {"%d checks loaded (%d apply to %s)", "%d controles cargados (%d aplican a %s)"},
@@ -271,6 +272,7 @@ var msgs = map[string][2]string{
 	"ly_fu_details":      {"Show details of a test (aurorlinux show details TEST-ID)", "Ver detalles de un test (aurorlinux show details TEST-ID)"},
 	"ly_fu_log":          {"Check the logfile for all details (less %s)", "Revisa el log con todos los detalles (less %s)"},
 	"ly_fu_show":         {"Browse the full report and attack paths (aurorlinux show %s)", "Recorre el reporte completo y las rutas de ataque (aurorlinux show %s)"},
+	"ly_fu_ai":           {"Export the findings for an AI assistant to get the fix commands (aurorlinux show ai)", "Exporta los hallazgos para que una IA te entregue los comandos de corrección (aurorlinux show ai)"},
 	"ly_fu_fix":          {"Generate a reviewed remediation script (aurorlinux audit system --fix-script fix.sh)", "Genera un script de remediación para revisar (aurorlinux audit system --fix-script remediar.sh)"},
 	"ly_scan_details":    {"AurorLinux security scan details", "Detalles del escaneo de seguridad de AurorLinux"},
 	"ly_scan_mode":       {"Scan mode", "Modo de escaneo"},
@@ -386,6 +388,7 @@ Usage:
   aurorlinux [audit] [flags]     run the audit (default)
   aurorlinux show FILE.json      view a saved report in the terminal (no browser needed)
   aurorlinux show graph          attack graph of the last audit (paths to root)
+  aurorlinux show ai [-anon]     write aurorlinux-ai.md: findings + prompt to get fixes from an AI
   aurorlinux list [--all]        list available checks
   aurorlinux demo                sample run on a fictitious server (no audit)
   aurorlinux version
@@ -398,6 +401,8 @@ Audit flags:
   -json FILE            write JSON report ("-" = stdout); reopen with "show"
   -html FILE            write interactive HTML report (desktop)
   -fix-script FILE      generate a remediation bash script (never executed)
+  -ai FILE              write a Markdown prompt for an AI assistant (fix commands)
+  -anon                 with -ai: replace hostname and user name with placeholders
   -baseline FILE        previous JSON report to compute drift
   -checks DIR           extra/override YAML checks directory
   -category LIST        only these categories (comma-separated)
@@ -423,6 +428,7 @@ Uso:
   aurorlinux [audit] [flags]     ejecuta la auditoría (por defecto)
   aurorlinux show ARCHIVO.json   ve un reporte guardado en la terminal (sin navegador)
   aurorlinux show graph          grafo de ataque de la última auditoría (rutas a root)
+  aurorlinux show ai [-anon]     genera aurorlinux-ai.md: hallazgos + prompt para que una IA entregue la solución
   aurorlinux list [--all]        lista los controles disponibles
   aurorlinux demo                ejecución de ejemplo con un servidor ficticio (no audita)
   aurorlinux version
@@ -435,6 +441,8 @@ Flags de auditoría:
   -json ARCHIVO         reporte JSON ("-" = salida estándar); se reabre con "show"
   -html ARCHIVO         reporte HTML interactivo (escritorio)
   -fix-script ARCHIVO   genera un script bash de remediación (nunca se ejecuta)
+  -ai ARCHIVO           genera un prompt Markdown para un asistente de IA (comandos de corrección)
+  -anon                 con -ai: reemplaza hostname y usuario por marcadores
   -baseline ARCHIVO     reporte JSON anterior para calcular cambios (drift)
   -checks DIR           directorio con controles YAML extra o que reemplazan
   -category LISTA       solo estas categorías (separadas por coma)

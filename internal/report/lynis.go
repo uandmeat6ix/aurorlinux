@@ -474,6 +474,7 @@ func (o LynisOptions) results(w io.Writer, r *Report) {
 		if o.JSONFile != "" {
 			bullet(i18n.T("ly_fu_show", o.JSONFile))
 		}
+		bullet(i18n.T("ly_fu_ai"))
 		bullet(i18n.T("ly_fu_fix"))
 		fmt.Fprintln(w)
 	}

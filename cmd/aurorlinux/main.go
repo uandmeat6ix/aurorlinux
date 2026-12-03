@@ -21,7 +21,7 @@ import (
 	"aurorlinux/internal/report"
 )
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 // author appears in the ASCII banner and the footer.
 const author = "uandmeat6ix"
@@ -184,6 +184,8 @@ func cmdAudit(args []string) int {
 	jsonOut := fs.String("json", "", "")
 	htmlOut := fs.String("html", "", "")
 	fixOut := fs.String("fix-script", "", "")
+	aiOut := fs.String("ai", "", "")
+	anon := fs.Bool("anon", false, "")
 	baseline := fs.String("baseline", "", "")
 	checksDir := fs.String("checks", "", "")
 	category := fs.String("category", "", "")
@@ -389,6 +391,16 @@ func cmdAudit(args []string) int {
 		}
 	}
 
+	if *aiOut != "" {
+		if err := writeAI(r, *aiOut, *anon); err != nil {
+			fmt.Fprintln(os.Stderr, "aurorlinux:", err)
+			return 3
+		}
+		if !*quiet && *aiOut != "-" {
+			fmt.Fprintln(info, i18n.T("ai_written", *aiOut))
+		}
+	}
+
 	switch {
 	case r.Summary.FailBySeverity["critical"]+r.Summary.FailBySeverity["high"] > 0:
 		return 2
@@ -409,6 +421,8 @@ func cmdShow(args []string) int {
 			return 0
 		case "tests":
 			return cmdList(args[1:])
+		case "ai":
+			return cmdShowAI(args[1:])
 		case "graph":
 			file := ""
 			if len(args) > 1 && strings.HasSuffix(args[1], ".json") {
@@ -574,4 +588,58 @@ func cmdList(args []string) int {
 		fmt.Printf("%-11s %-9s %-11s %-14s %s%s\n", c.ID, c.Severity, c.Category, strings.Join(c.Platforms, ","), c.Title.String(), t)
 	}
 	return 0
+}
+
+// cmdShowAI writes the AI remediation prompt from the last saved report:
+// aurorlinux show ai [REPORT.json] [-o FILE] [-anon]
+func cmdShowAI(args []string) int {
+	var file string
+	var rest []string
+	for _, a := range args {
+		if file == "" && strings.HasSuffix(a, ".json") && !strings.HasPrefix(a, "-") {
+			file = a
+			continue
+		}
+		rest = append(rest, a)
+	}
+	fs := flag.NewFlagSet("show ai", flag.ContinueOnError)
+	out := fs.String("o", "aurorlinux-ai.md", "")
+	anon := fs.Bool("anon", false, "")
+	fs.Usage = func() { fmt.Fprint(os.Stderr, i18n.T("usage")) }
+	if err := fs.Parse(rest); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 3
+	}
+	r, ok := openReport(file, "ai")
+	if !ok {
+		return 3
+	}
+	if err := writeAI(r, *out, *anon); err != nil {
+		fmt.Fprintln(os.Stderr, "aurorlinux:", err)
+		return 3
+	}
+	if *out != "-" {
+		fmt.Fprintln(os.Stderr, i18n.T("ai_written", *out))
+	}
+	return 0
+}
+
+// writeAI writes the AI prompt and, when run through sudo, hands the file to
+// the invoking user so it can be opened and uploaded without root.
+func writeAI(r *report.Report, path string, anon bool) error {
+	if err := report.WriteAIFile(r, path, report.AIOptions{Anonymize: anon}); err != nil {
+		return err
+	}
+	if path != "-" && os.Geteuid() == 0 {
+		var uid, gid int
+		if _, err := fmt.Sscan(os.Getenv("SUDO_UID"), &uid); err == nil && uid > 0 {
+			if _, err := fmt.Sscan(os.Getenv("SUDO_GID"), &gid); err != nil {
+				gid = -1
+			}
+			_ = os.Chown(path, uid, gid)
+		}
+	}
+	return nil
 }

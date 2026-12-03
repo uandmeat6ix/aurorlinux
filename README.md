@@ -190,6 +190,19 @@ sudo aurorlinux -d                                   # detailed console output
 
 `show` uses the language of the saved report. `-report` produces plain text without colors, handy for an email or a ticket.
 
+### Get the fix commands from an AI
+
+```bash
+sudo aurorlinux audit system --esp       # audit (Spanish findings)
+sudo aurorlinux show ai -anon            # writes ./aurorlinux-ai.md
+```
+
+`aurorlinux-ai.md` is a Markdown prompt to paste into or attach to any AI assistant (Claude, ChatGPT, Gemini, a local model…). It contains instructions for the AI, the system context (OS, kernel, architecture, container) and every failed finding with its evidence, suggested remediation and script, references, attack paths, and the list of checks that did not apply, so the AI does not "fix" things that are not installed. The AI is asked to give, per finding, the exact commands for that distribution, a verification command and a rollback, to never lock you out of SSH, to ask before touching services that may be in use, and to finish with a single low-risk script. Then re-run the audit to see the new hardening index.
+
+- Credentials are always redacted; `-anon` also replaces the hostname and user name with `HOST` / `USER`. Review the file before sending it outside your organization.
+- When run with `sudo`, the file is handed to your user so you can open and upload it. Use `-o FILE` to change the path (`-o -` prints it), or `-ai FILE` during the audit.
+- The language follows the saved report: run the audit with `--esp` for Spanish findings.
+
 ### Recommendations with references
 
 Every failed finding comes with, in a single block: a **recommendation**, a **fix script** (when applicable) and **numbered references**:
