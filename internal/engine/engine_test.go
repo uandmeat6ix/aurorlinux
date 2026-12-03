@@ -182,3 +182,31 @@ func TestShellCommandsSyntax(t *testing.T) {
 		}
 	}
 }
+
+func TestProbeSeverityOverride(t *testing.T) {
+	cs, err := LoadFS(checks.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c *Check
+	for i := range cs {
+		if cs[i].ID == "PE-SYSD-002" {
+			c = &cs[i]
+		}
+	}
+	if c == nil || c.Severity != "medium" || c.Source.Key != "systemd_files" {
+		t.Fatalf("PE-SYSD-002 metadata: %+v", c)
+	}
+	f := NewFinding(*c)
+	f.Status = Fail
+	overrideSeverity(&f, facts.Result{Severity: "low"})
+	if f.Severity != "low" {
+		t.Fatalf("probe severity must override: %s", f.Severity)
+	}
+	f = NewFinding(*c)
+	f.Status = Pass
+	overrideSeverity(&f, facts.Result{Severity: "low"})
+	if f.Severity != "medium" {
+		t.Fatalf("override applies to failures only: %s", f.Severity)
+	}
+}

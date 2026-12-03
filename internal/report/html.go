@@ -100,7 +100,7 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);verti
 <div class="sub">{{t "subtitle"}}<br>{{t "host"}}: <b>{{.Host.Hostname}}</b> · {{.Host.OS}} ({{.Host.Platform}}/{{.Host.Arch}}) · {{t "kernel"}} {{.Host.Kernel}} · {{t "user"}}: {{if .Host.IsRoot}}{{t "root"}}{{else}}{{t "nonroot"}}{{end}} · {{t "generated"}} {{.Started.Format "2006-01-02 15:04"}}<br>{{t "lens"}}: <b>{{.Host.Lens}}</b>{{if .Host.Container}} · {{t "container"}}: <b>{{.Host.Container}}</b>{{end}}</div>
 
 <div class="grid">
- <div class="card"><div class="lbl">{{t "score"}}</div><div class="big">{{.Score}}<small class="mut">/100</small> · {{.Grade}}</div><div class="bar"><i style="width:{{.Score}}%"></i></div></div>
+ <div class="card"><div class="lbl">{{t "score"}}</div><div class="big">{{.Score}}<small class="mut">/100</small> · {{.Grade}}</div><div class="bar"><i style="width:{{.Score}}%"></i></div>{{with .CapNote}}<div class="mut">{{.}}</div>{{end}}</div>
  <div class="card"><div class="lbl">{{t "FAIL"}}</div><div class="big st-FAIL">{{.Summary.Fail}}</div><div class="mut">{{$fb := .Summary.FailBySeverity}}{{range sevs}}{{$n := index $fb .}}{{if $n}}{{t .}} {{$n}} &nbsp;{{end}}{{end}}</div></div>
  <div class="card"><div class="lbl">{{t "PASS"}}</div><div class="big st-PASS">{{.Summary.Pass}}</div></div>
  <div class="card"><div class="lbl">{{t "SKIP"}} / {{t "ERROR"}}</div><div class="big st-SKIP">{{.Summary.Skip}} / {{.Summary.Error}}</div></div>

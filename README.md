@@ -51,7 +51,7 @@ Security auditing for **Linux and macOS** that combines **Lynis** (is it configu
 
 ## Coverage
 
-138 declarative checks (125 on Linux, 49 on macOS), grouped in Lynis-style sections:
+139 declarative checks (126 on Linux, 49 on macOS), grouped in Lynis-style sections:
 
 | Area | What is checked |
 |---|---|
@@ -87,7 +87,7 @@ Every probe does more than report a finding: it emits an **edge** of the form *w
       ★ root
 ```
 
-- **Direct** steps (weight 1) vs **possible** ones (weight 3: version-based CVEs, password reuse, hash cracking, PATH): the most reliable path always wins, and it is tagged `[ EXPOSED ]` or `[ CHECK NEEDED ]`.
+- **Direct** steps (weight 1) vs **possible** ones (weight 3: version-based CVEs, password reuse, hash cracking, PATH, symlinks on files a root service writes): the most reliable path always wins. A path whose steps are all direct is **exposed** (`[ EXPOSED ]`, `possible=false` in JSON and the log); a path with at least one conditional step is **conditional** (`[ CHECK NEEDED ]`, `possible=true`). The console, log (`Attack paths : N (exposed X, conditional Y)`), `.dat` (`attack_paths_*`), JSON (`attack_graph_summary`) and `aurorlinux-ai.md` all show the same counts. Attack paths never affect the hardening index.
 - If *any local user* can reach root (e.g. SUID `find`), a single path is shown; users sharing the same chain (all docker members) are grouped.
 - Without root, the graph starts from the current user; as root, from **all** local accounts (including service accounts such as `www-data`).
 - Available in the console, summarized in Results, via `aurorlinux show graph`, in HTML (cards), JSON (`graph`), and as `attack_graph[]=` in the `.dat` file and the log.
@@ -100,7 +100,8 @@ Every probe does more than report a finding: it emits an **edge** of the form *w
 | PE-CAP-001 | Dangerous file capabilities (cap_setuid, cap_dac_read_search, cap_sys_admin…) read from the xattr, without relying on `getcap` |
 | FS-001 / PE-SUID-002 | GTFOBins SUID binaries and SUID/SGID files in unusual locations (home, tmp, web, /opt) |
 | PE-CRON-001 | Crontabs, scripts, run-parts directories, cron PATH and wildcards in tar/chown/rsync |
-| PE-SYSD-001 / PE-LD-001 | systemd units and LaunchDaemons (macOS) or the binaries they run, when modifiable |
+| PE-SYSD-001 / PE-LD-001 | systemd units, drop-ins and the executables (or interpreted scripts) of root services, and LaunchDaemons (macOS), when modifiable ⇒ code execution as root. Units are resolved with `systemctl show` (masks, precedence, drop-ins); masked and disabled-inactive units are ignored |
+| PE-SYSD-002 | Other files a root service uses (arguments, logs, `sh -c` redirections) in directories writable by others ⇒ file overwrite via symlink. Medium, or low when only system accounts without login can write there (e.g. `/var/log` as `root:syslog 0775`) |
 | PE-PROC-001 | Root processes running modifiable binaries/scripts |
 | PE-PATH-001 | Writable directories in root's PATH / `secure_path` |
 | PE-FILE-001 | Writable or readable passwd/shadow/sudoers/ld.so.preload/PAM/profile/root SSH files |
@@ -198,6 +199,10 @@ sudo aurorlinux show ai -anon            # writes ./aurorlinux-ai.md
 ```
 
 `aurorlinux-ai.md` is a Markdown prompt to paste into or attach to any AI assistant (Claude, ChatGPT, Gemini, a local model…). It contains instructions for the AI, the system context (OS, kernel, architecture, container) and every failed finding with its evidence, suggested remediation and script, references, attack paths, and the list of checks that did not apply, so the AI does not "fix" things that are not installed. The AI is asked to give, per finding, the exact commands for that distribution, a verification command and a rollback, to never lock you out of SSH, to ask before touching services that may be in use, and to finish with a single low-risk script. Then re-run the audit to see the new hardening index.
+
+### Hardening index
+
+The index is the severity-weighted share of passed checks (critical 10, high 6, medium 3, low 1). **Any failed critical check caps it at 59 (grade F)**, because a critical finding is a direct route to compromise whatever the rest looks like. The cap is always explained: the console shows `Index cap : raw 87, capped at 59: failed critical check … — PE-SUDO-001`, and JSON carries `score_raw` and `score_cap` (`value`, `reason`, `findings`), also in the log, the `.dat` file (`hardening_index_raw`, `hardening_index_cap*`), HTML and `aurorlinux-ai.md`.
 
 - Credentials are always redacted; `-anon` also replaces the hostname and user name with `HOST` / `USER`. Review the file before sending it outside your organization.
 - When run with `sudo`, the file is handed to your user so you can open and upload it. Use `-o FILE` to change the path (`-o -` prints it), or `-ai FILE` during the audit.

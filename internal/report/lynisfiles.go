@@ -100,6 +100,14 @@ func WriteDat(r *Report, path string, groups []SectionGroup) error {
 	kv("intrusion_software", b01(r.Components.Intrusion))
 	kv("malware_scanner_installed", b01(r.Components.Malware))
 	kv("hardening_index", fmt.Sprint(r.Score))
+	kv("hardening_index_raw", fmt.Sprint(r.ScoreRaw))
+	if r.ScoreCap != nil {
+		kv("hardening_index_cap", fmt.Sprint(r.ScoreCap.Value))
+		kv("hardening_index_cap_findings", strings.Join(r.ScoreCap.Findings, ","))
+	}
+	kv("attack_paths_total", fmt.Sprint(r.GraphStats.Total))
+	kv("attack_paths_exposed", fmt.Sprint(r.GraphStats.Exposed))
+	kv("attack_paths_conditional", fmt.Sprint(r.GraphStats.Conditional))
 	kv("tests_performed", fmt.Sprint(r.Summary.Pass+r.Summary.Fail+r.Summary.Error))
 	kv("report_datetime_end", r.Started.Add(time.Duration(r.DurationMS)*time.Millisecond).Format("2006-01-02 15:04:05"))
 	kv("finish", "true")
@@ -127,12 +135,12 @@ func WriteLog(r *Report, path string, groups []SectionGroup) error {
 		for _, f := range g.Findings {
 			brk()
 			log("Performing test ID %s (%s)", f.ID, checkText(f))
-			log("Result: %s (severity %s)", f.Status, f.Severity)
+			log("Result: %s [%s] (severity %s)", f.Status, f.ID, f.Severity)
 			if f.Reason != "" {
-				log("Result: %s", f.Reason)
+				log("Result: [%s] %s", f.ID, f.Reason)
 			}
 			for _, e := range f.Evidence {
-				log("Result: found %s", e)
+				log("Result: [%s] found %s", f.ID, e)
 			}
 			switch {
 			case f.Status != engine.Fail:
@@ -146,16 +154,27 @@ func WriteLog(r *Report, path string, groups []SectionGroup) error {
 	brk()
 	log("Action: Building attack graph")
 	for _, gp := range r.Graph {
-		log("Attack path: %s => %s (%d steps, possible=%v) [%s]", strings.Join(gp.Starts, ","), gp.Target, gp.Steps(), gp.Possible, strings.Join(gp.Checks(), " > "))
+		exp := "exposed"
+		if gp.Possible {
+			exp = "conditional"
+		}
+		// possible=true means "at least one hop depends on a condition";
+		// possible=false means every hop is direct (exposed).
+		log("Attack path: %s => %s (%d steps, exposure=%s, possible=%v) [%s]", strings.Join(gp.Starts, ","), gp.Target, gp.Steps(), exp, gp.Possible, strings.Join(gp.Checks(), " > "))
 		for _, h := range gp.Hops {
 			log("  hop: %s -> %s via %s", h.From, h.To, h.Via)
 		}
 	}
 	brk()
 	log("Hardening index : %d", r.Score)
+	log("Hardening raw   : %d", r.ScoreRaw)
+	if r.ScoreCap != nil {
+		log("Hardening cap   : %d (%s) [%s]", r.ScoreCap.Value, r.ScoreCap.Reason, strings.Join(r.ScoreCap.Findings, ","))
+	}
 	log("Tests performed : %d", r.Summary.Pass+r.Summary.Fail+r.Summary.Error)
 	log("Tests skipped   : %d", r.Summary.Skip)
-	log("Attack paths    : %d", len(r.AttackPaths))
+	log("Attack paths    : %d (exposed %d, conditional %d)", r.GraphStats.Total, r.GraphStats.Exposed, r.GraphStats.Conditional)
+	log("Offensive findings: %d (failed checks with privesc/lateral/persistence use)", len(r.AttackPaths))
 	log("AurorLinux %s", r.Version)
 	log("Program ended successfully")
 	brk()

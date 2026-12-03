@@ -57,38 +57,41 @@ Answer in English.`,
 6. Termina con un único script bash revisado que aplique solo las correcciones de bajo riesgo, con ` + "`set -euo pipefail`" + `, respaldos y verificación de que corre como root, y el comando para repetir la auditoría (` + "`sudo aurorlinux audit system`" + `) y confirmar el nuevo índice de hardening.
 
 Responde en español.`},
-	"h_sys":      {"System", "Sistema"},
-	"os":         {"OS", "SO"},
-	"kernel":     {"Kernel", "Kernel"},
-	"arch":       {"Architecture", "Arquitectura"},
-	"container":  {"Container", "Contenedor"},
-	"lens":       {"Audit run as", "Auditoría ejecutada como"},
-	"date":       {"Audit date", "Fecha de la auditoría"},
-	"tool":       {"Tool", "Herramienta"},
-	"h_score":    {"Result", "Resultado"},
-	"index":      {"Hardening index", "Índice de hardening"},
-	"tests":      {"Tests", "Tests"},
-	"failed":     {"failed", "fallidos"},
-	"passed":     {"passed", "aprobados"},
-	"skipped":    {"skipped", "omitidos"},
-	"errors":     {"errors", "errores"},
-	"h_fail":     {"Findings to fix", "Hallazgos a corregir"},
-	"none":       {"No failed checks.", "No hay tests fallidos."},
-	"severity":   {"Severity", "Severidad"},
-	"category":   {"Category", "Categoría"},
-	"checked":    {"What was checked", "Qué se revisó"},
-	"why":        {"Result", "Resultado"},
-	"evidence":   {"Evidence", "Evidencia"},
-	"more":       {"… %d more lines", "… %d líneas más"},
-	"attack":     {"Attacker use", "Uso ofensivo"},
-	"comp":       {"Compliance", "Cumplimiento"},
-	"remed":      {"Suggested remediation", "Remediación sugerida"},
-	"script":     {"Suggested script", "Script sugerido"},
-	"refs":       {"References", "Referencias"},
-	"h_graph":    {"Attack paths to root", "Rutas de ataque hacia root"},
-	"graph_note": {"Chains found by the attack graph; fixing any link breaks the path.", "Cadenas encontradas por el grafo de ataque; corregir cualquier eslabón corta la ruta."},
-	"h_err":      {"Tests that could not run", "Tests que no se pudieron ejecutar"},
-	"h_skip":     {"Not evaluated (context)", "No evaluados (contexto)"},
+	"h_sys":     {"System", "Sistema"},
+	"os":        {"OS", "SO"},
+	"kernel":    {"Kernel", "Kernel"},
+	"arch":      {"Architecture", "Arquitectura"},
+	"container": {"Container", "Contenedor"},
+	"lens":      {"Audit run as", "Auditoría ejecutada como"},
+	"date":      {"Audit date", "Fecha de la auditoría"},
+	"tool":      {"Tool", "Herramienta"},
+	"h_score":   {"Result", "Resultado"},
+	"index":     {"Hardening index", "Índice de hardening"},
+	"tests":     {"Tests", "Tests"},
+	"failed":    {"failed", "fallidos"},
+	"passed":    {"passed", "aprobados"},
+	"skipped":   {"skipped", "omitidos"},
+	"errors":    {"errors", "errores"},
+	"h_fail":    {"Findings to fix", "Hallazgos a corregir"},
+	"none":      {"No failed checks.", "No hay tests fallidos."},
+	"severity":  {"Severity", "Severidad"},
+	"category":  {"Category", "Categoría"},
+	"checked":   {"What was checked", "Qué se revisó"},
+	"why":       {"Result", "Resultado"},
+	"evidence":  {"Evidence", "Evidencia"},
+	"more":      {"… %d more lines", "… %d líneas más"},
+	"attack":    {"Attacker use", "Uso ofensivo"},
+	"comp":      {"Compliance", "Cumplimiento"},
+	"remed":     {"Suggested remediation", "Remediación sugerida"},
+	"script":    {"Suggested script", "Script sugerido"},
+	"refs":      {"References", "Referencias"},
+	"h_graph":   {"Attack paths to root", "Rutas de ataque hacia root"},
+	"graph_note": {"Chains found by the attack graph; fixing any link breaks the path. [ EXPOSED ] = every step is direct and confirmed by evidence. [ CHECK NEEDED ] = conditional: at least one step depends on a condition (version, password reuse, a service restart) and must be verified.",
+		"Cadenas encontradas por el grafo de ataque; corregir cualquier eslabón corta la ruta. [ EXPUESTO ] = todos los pasos son directos y están confirmados por evidencia. [ REVISAR ] = condicional: al menos un paso depende de una condición (versión, reutilización de contraseña, reinicio de un servicio) y debe verificarse."},
+	"raw":    {"Index before cap", "Índice antes del tope"},
+	"paths":  {"Attack paths to root", "Rutas de ataque a root"},
+	"h_err":  {"Tests that could not run", "Tests que no se pudieron ejecutar"},
+	"h_skip": {"Not evaluated (context)", "No evaluados (contexto)"},
 	"skip_note": {"These checks did not apply or lacked data. They tell you what is NOT installed or exposed; do not propose fixes for them.",
 		"Estos tests no aplicaban o no tenían datos. Indican qué NO está instalado o expuesto; no propongas correcciones para ellos."},
 	"skip_more": {"… and %d more", "… y %d más"},
@@ -124,6 +127,10 @@ func WriteAI(w io.Writer, r *Report, o AIOptions) error {
 	s := r.Summary
 	fmt.Fprintf(&b, "## %s\n\n", at("h_score"))
 	fmt.Fprintf(&b, "- **%s:** %d/100 (%s)\n", at("index"), r.Score, r.Grade)
+	if r.ScoreCap != nil {
+		fmt.Fprintf(&b, "- **%s:** %d/100 → %d. %s: %s\n", at("raw"), r.ScoreRaw, r.ScoreCap.Value, r.ScoreCap.Reason, strings.Join(r.ScoreCap.Findings, ", "))
+	}
+	fmt.Fprintf(&b, "- **%s:** %s\n", at("paths"), r.PathsNote())
 	fmt.Fprintf(&b, "- **%s:** %d — %d %s, %d %s, %d %s, %d %s\n\n", at("tests"), s.Total,
 		s.Fail, at("failed"), s.Pass, at("passed"), s.Skip, at("skipped"), s.Error, at("errors"))
 
@@ -203,7 +210,7 @@ func WriteAI(w io.Writer, r *Report, o AIOptions) error {
 	}
 
 	if len(r.Graph) > 0 {
-		fmt.Fprintf(&b, "## %s (%d)\n\n%s\n\n```text\n", at("h_graph"), len(r.Graph), at("graph_note"))
+		fmt.Fprintf(&b, "## %s: %s\n\n%s\n\n```text\n", at("h_graph"), r.PathsNote(), at("graph_note"))
 		GraphText(&b, r.Graph, false)
 		b.WriteString("```\n\n")
 	}

@@ -539,8 +539,11 @@ func (o LynisOptions) results(w io.Writer, r *Report) {
 	det := [][2]string{
 		{i18n.T("ly_hindex"), fmt.Sprintf("%s%d%s %s", p.white, r.Score, p.reset, o.hpGraph(r.Score))},
 		{i18n.T("ly_tperf"), fmt.Sprintf("%s%d%s", p.white, r.Summary.Pass+r.Summary.Fail+r.Summary.Error, p.reset)},
-		{i18n.T("ly_apaths"), fmt.Sprintf("%s%d%s", p.white, len(r.Graph), p.reset)},
+		{i18n.T("ly_apaths"), fmt.Sprintf("%s%s%s", p.white, r.PathsNote(), p.reset)},
 		{i18n.T("ly_tskip"), fmt.Sprintf("%s%d%s", p.white, r.Summary.Skip, p.reset)},
+	}
+	if n := r.CapNote(); n != "" {
+		det = append(det[:1], append([][2]string{{i18n.T("ly_hcap"), p.yellow + n + p.reset}}, det[1:]...)...)
 	}
 	wd := 15
 	for _, x := range det {

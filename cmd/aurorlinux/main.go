@@ -21,7 +21,7 @@ import (
 	"aurorlinux/internal/report"
 )
 
-const version = "1.2.0"
+const version = "1.3.0"
 
 // author appears in the ASCII banner and the footer.
 const author = "uandmeat6ix"
@@ -307,7 +307,7 @@ func cmdAudit(args []string) int {
 	for _, c := range all {
 		srcToCheck[c.Source.Type+":"+c.Source.Key] = c.ID
 	}
-	r.Graph = graph.Build(st.Edges(), st.Principals(), srcToCheck, facts.GroupsOf)
+	r.SetGraph(graph.Build(st.Edges(), st.Principals(), srcToCheck, facts.GroupsOf))
 	r.Components = report.Components{Firewall: firewallActive(findings),
 		Intrusion: st.IntrusionSoftware(), Malware: st.MalwareScanner()}
 	groups := report.GroupSections(ordered)

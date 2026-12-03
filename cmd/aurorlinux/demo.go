@@ -113,7 +113,7 @@ func cmdDemo(args []string) int {
 	}
 	r := report.Build(version, host, time.Now(), 2300*time.Millisecond, append([]engine.Finding(nil), findings...))
 	r.Components = report.Components{Firewall: false, Intrusion: true, Malware: false}
-	r.Graph = graph.Build(edges, principals, srcToCheck, nil)
+	r.SetGraph(graph.Build(edges, principals, srcToCheck, nil))
 	lo.Graph(os.Stdout, r.Graph)
 	lo.Results(os.Stdout, r)
 	return 0

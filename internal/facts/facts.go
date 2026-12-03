@@ -53,6 +53,9 @@ type Result struct {
 	Skip    string // i18n key when the check cannot be evaluated
 	SkipArg string
 	Err     error
+	// Severity, when set, overrides the check's severity for this result
+	// (e.g. a finding that only system accounts can exploit).
+	Severity string
 }
 
 type entry struct {
@@ -78,6 +81,9 @@ type Store struct {
 
 	scanOnce sync.Once
 	scan     userlandScan
+
+	sdOnce sync.Once
+	sd     sdAnalysis
 
 	edgeMu   sync.Mutex
 	edges    []Edge

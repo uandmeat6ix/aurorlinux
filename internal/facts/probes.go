@@ -16,6 +16,7 @@ func init() {
 		"suid_unusual":    (*Store).probeSUIDUnusual,
 		"cron":            (*Store).probeCron,
 		"systemd":         (*Store).probeSystemd,
+		"systemd_files":   (*Store).probeSystemdFiles,
 		"launchd":         (*Store).probeLaunchd,
 		"path_hijack":     (*Store).probePath,
 		"critical_files":  (*Store).probeCriticalFiles,

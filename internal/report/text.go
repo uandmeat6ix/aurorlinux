@@ -225,6 +225,9 @@ func Text(w io.Writer, r *Report, o TextOptions) {
 	}
 	fmt.Fprintf(w, "%s%s: %s%d/100 (%s)%s  %s%s%s%s\n", p.bold, i18n.T("score"), sc, r.Score, r.Grade, p.reset,
 		sc, strings.Repeat("█", bar), p.dim+strings.Repeat("░", 20-bar), p.reset)
+	if n := r.CapNote(); n != "" {
+		fmt.Fprintf(w, "%s%s: %s%s\n", p.dim, i18n.T("ly_hcap"), n, p.reset)
+	}
 	s := r.Summary
 	fmt.Fprintf(w, "%s%s %d%s  %s%s %d%s  %s%s %d%s  %s %d",
 		p.green, i18n.T("PASS"), s.Pass, p.reset, p.red, i18n.T("FAIL"), s.Fail, p.reset,

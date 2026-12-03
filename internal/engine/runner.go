@@ -133,7 +133,17 @@ func runOne(c Check, st *facts.Store, opt Options) (f Finding) {
 	}
 	f.Status, f.Reason = Evaluate(c.Assert, res)
 	f.Evidence = truncate(res.Values, 15, 300)
+	overrideSeverity(&f, res)
 	return
+}
+
+// overrideSeverity lets a probe lower (or raise) the severity of a failed
+// finding, e.g. PE-SYSD-002 drops to low when only system accounts can
+// exploit it.
+func overrideSeverity(f *Finding, res facts.Result) {
+	if res.Severity != "" && f.Status == Fail {
+		f.Severity = res.Severity
+	}
 }
 
 func truncate(in []string, maxItems, maxLen int) []string {

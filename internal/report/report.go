@@ -68,6 +68,8 @@ type Report struct {
 	Started     time.Time        `json:"started"`
 	DurationMS  int64            `json:"duration_ms"`
 	Score       int              `json:"score"`
+	ScoreRaw    int              `json:"score_raw"`           // weighted score before any cap
+	ScoreCap    *ScoreCap        `json:"score_cap,omitempty"` // set only when a cap lowered the score
 	Grade       string           `json:"grade"`
 	Summary     Summary          `json:"summary"`
 	AttackPaths []engine.Finding `json:"attack_paths"`
@@ -75,7 +77,59 @@ type Report struct {
 	Drift       *Drift           `json:"drift,omitempty"`
 	Components  Components       `json:"components"`
 	Graph       []graph.Path     `json:"graph"`
+	GraphStats  GraphStats       `json:"attack_graph_summary"`
 	Findings    []engine.Finding `json:"findings"`
+}
+
+// ScoreCap explains why the hardening index is lower than the weighted score.
+type ScoreCap struct {
+	Value    int      `json:"value"`
+	Reason   string   `json:"reason"`
+	Findings []string `json:"findings"`
+}
+
+// CriticalCap is the highest index a host with a failed critical check can
+// get: one critical finding means a direct route to compromise, whatever the
+// rest of the configuration looks like (intentional, offensive-aware scoring).
+const CriticalCap = 59
+
+// GraphStats is the single source of truth for attack-path counts.
+//   - Exposed: every hop is direct (confirmed by the evidence).
+//   - Conditional: at least one hop depends on a condition (kernel/package
+//     version, password reuse, a service restart…) and needs verification.
+//
+// Conditional paths are shown as [ CHECK ], never as [ EXPOSED ].
+type GraphStats struct {
+	Total       int `json:"total"`
+	Exposed     int `json:"exposed"`
+	Conditional int `json:"conditional"`
+}
+
+// CapNote is "raw 77 → 59 (capped: …: PE-SYSD-001)" or "" when not capped.
+func (r *Report) CapNote() string {
+	if r.ScoreCap == nil {
+		return ""
+	}
+	return i18n.T("cap_note", r.ScoreRaw, r.ScoreCap.Value, r.ScoreCap.Reason, strings.Join(r.ScoreCap.Findings, ", "))
+}
+
+// PathsNote is "2 (2 exposed, 0 conditional)".
+func (r *Report) PathsNote() string {
+	g := r.GraphStats
+	return i18n.T("paths_note", g.Total, g.Exposed, g.Conditional)
+}
+
+// SetGraph stores the attack paths and their counts.
+func (r *Report) SetGraph(paths []graph.Path) {
+	r.Graph = paths
+	r.GraphStats = GraphStats{Total: len(paths)}
+	for _, p := range paths {
+		if p.Possible {
+			r.GraphStats.Conditional++
+		} else {
+			r.GraphStats.Exposed++
+		}
+	}
 }
 
 var statusOrder = map[engine.Status]int{engine.Fail: 0, engine.Error: 1, engine.Skip: 2, engine.Pass: 3}
@@ -106,7 +160,7 @@ func Build(version string, host Host, started time.Time, dur time.Duration, fs [
 	}
 
 	var passW, totalW float64
-	criticalFail := false
+	var criticalFails []string
 	ctrl := map[[2]string]*ComplianceRow{}
 	for _, f := range fs {
 		r.Summary.Total++
@@ -121,7 +175,7 @@ func Build(version string, host Host, started time.Time, dur time.Duration, fs [
 			r.Summary.FailBySeverity[f.Severity]++
 			totalW += w
 			if f.Severity == "critical" {
-				criticalFail = true
+				criticalFails = append(criticalFails, f.ID)
 			}
 			if f.Offensive.Any() {
 				r.AttackPaths = append(r.AttackPaths, f)
@@ -151,14 +205,10 @@ func Build(version string, host Host, started time.Time, dur time.Duration, fs [
 		}
 	}
 
-	r.Score = 100
-	if totalW > 0 {
-		r.Score = int(math.Round(100 * passW / totalW))
-	}
-	// Offensive-aware scoring: a single critical failure means the host is
-	// one step from full compromise, whatever the rest looks like.
-	if criticalFail && r.Score > 59 {
-		r.Score = 59
+	r.Score, r.ScoreCap = Score(passW, totalW, criticalFails)
+	r.ScoreRaw = r.Score
+	if r.ScoreCap != nil {
+		r.ScoreRaw = rawScore(passW, totalW)
 	}
 	r.Grade = grade(r.Score)
 
@@ -178,6 +228,24 @@ func Build(version string, host Host, started time.Time, dur time.Duration, fs [
 		return a.Control < b.Control
 	})
 	return r
+}
+
+func rawScore(passW, totalW float64) int {
+	if totalW == 0 {
+		return 100
+	}
+	return int(math.Round(100 * passW / totalW))
+}
+
+// Score computes the hardening index: the severity-weighted share of passed
+// checks, capped at CriticalCap when any critical check failed. Only failed
+// critical checks trigger the cap; attack-graph paths never do.
+func Score(passW, totalW float64, criticalFails []string) (int, *ScoreCap) {
+	s := rawScore(passW, totalW)
+	if len(criticalFails) == 0 || s <= CriticalCap {
+		return s, nil
+	}
+	return CriticalCap, &ScoreCap{Value: CriticalCap, Reason: i18n.T("cap_reason"), Findings: criticalFails}
 }
 
 func grade(s int) string {
@@ -265,6 +333,11 @@ func ReadJSON(path string) (*Report, error) {
 	var r Report
 	if err := json.Unmarshal(b, &r); err != nil {
 		return nil, err
+	}
+	// Reports from older versions lack these fields.
+	r.SetGraph(r.Graph)
+	if r.ScoreRaw == 0 {
+		r.ScoreRaw = r.Score
 	}
 	return &r, nil
 }

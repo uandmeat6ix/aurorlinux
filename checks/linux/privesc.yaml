@@ -49,8 +49,8 @@
     persistence: true
     mitre: [T1543.002]
     note:
-      en: Writable unit or ExecStart binary of a root service ⇒ code runs as root on next (re)start or boot.
-      es: Unidad o binario ExecStart escribible de un servicio de root ⇒ el código corre como root en el próximo (re)inicio o arranque.
+      en: Writable unit file, drop-in, Exec* executable or interpreted script of an active or enabled root service ⇒ code runs as root on next (re)start or boot. Masked and disabled-inactive units are ignored; other files the service uses are covered by PE-SYSD-002.
+      es: Archivo de unidad, drop-in, ejecutable Exec* o script interpretado escribible de un servicio de root activo o habilitado ⇒ el código corre como root en el próximo (re)inicio o arranque. Se ignoran las unidades enmascaradas y las deshabilitadas e inactivas; los demás archivos que usa el servicio los cubre PE-SYSD-002.
   compliance:
     iso27001: [A.8.2, A.8.9]
     nist80053: [CM-5, AC-3]
@@ -62,6 +62,38 @@
   references:
     - {title: "systemd.service", url: "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"}
     - {title: "systemd.exec (User=, NoNewPrivileges=, ProtectSystem=)", url: "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"}
+
+- id: PE-SYSD-002
+  title:
+    en: Root services using files in directories writable by others
+    es: Servicios de root que usan archivos en directorios escribibles por otros
+  check:
+    en: "Checking files used by root services"
+    es: "Revisando archivos de servicios de root"
+  description:
+    en: Arguments, output and log files of a root service (including redirections inside sh -c) that a non-root principal can replace. A symlink planted there makes root overwrite or read another file when the service (re)starts. This is file overwrite, not direct code execution. Severity drops to low when only system accounts without login can write the location (e.g. /var/log as root:syslog 0775 on Ubuntu). fs.protected_symlinks does not mitigate this, because it only covers sticky world-writable directories.
+    es: Argumentos, archivos de salida y logs de un servicio de root (incluidas redirecciones dentro de sh -c) que un principal no root puede reemplazar. Un symlink en ese lugar hace que root sobrescriba o lea otro archivo cuando el servicio se (re)inicia. Es sobrescritura de archivos, no ejecución directa de código. La severidad baja a low cuando solo cuentas de sistema sin login pueden escribir esa ubicación (p. ej. /var/log como root:syslog 0775 en Ubuntu). fs.protected_symlinks no lo mitiga, porque solo cubre directorios sticky escribibles por todos.
+  platforms: [linux]
+  severity: medium
+  category: privesc
+  source: {type: probe, key: systemd_files}
+  assert: {op: empty}
+  offensive:
+    privesc: true
+    note:
+      en: Symlink attack on a file a root service writes ⇒ overwrite of an arbitrary file as root (conditional path).
+      es: Ataque de symlink sobre un archivo que escribe un servicio de root ⇒ sobrescritura de un archivo arbitrario como root (ruta condicional).
+  compliance:
+    iso27001: [A.8.2, A.8.9]
+    nist80053: [CM-5, AC-3, AC-6]
+    nistcsf: [PR.PS-01]
+  remediation:
+    text:
+      en: Remove group/other write access from the directory if nothing needs it, move the file to a root-only directory, or run the service with User= and LogsDirectory=/StateDirectory= so systemd creates its own directories. Make sure only system accounts belong to the group that can write it.
+      es: Quita la escritura de grupo/otros al directorio si nada la necesita, mueve el archivo a un directorio solo de root, o ejecuta el servicio con User= y LogsDirectory=/StateDirectory= para que systemd cree sus propios directorios. Asegúrate de que solo cuentas de sistema pertenezcan al grupo que puede escribirlo.
+  references:
+    - {title: "systemd.exec (LogsDirectory=, StateDirectory=, User=)", url: "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"}
+    - {title: "Linux kernel docs: protected_symlinks", url: "https://docs.kernel.org/admin-guide/sysctl/fs.html#protected-symlinks"}
 
 - id: PE-PROC-001
   title:

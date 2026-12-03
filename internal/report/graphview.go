@@ -109,7 +109,7 @@ func (o LynisOptions) graphSummary(w io.Writer, paths []graph.Path) {
 	if len(paths) == 0 {
 		return
 	}
-	fmt.Fprintf(w, "  %s%s%s (%d):\n  %s%s%s\n", pal.magenta, i18n.T("ly_paths"), pal.reset, len(paths), pal.white, resultsRule, pal.reset)
+	fmt.Fprintf(w, "  %s%s%s: %s\n  %s%s%s\n", pal.magenta, i18n.T("ly_paths"), pal.reset, pathsNote(paths), pal.white, resultsRule, pal.reset)
 	for _, p := range paths {
 		sym, c := "»", pal.red
 		if p.Possible {
@@ -147,6 +147,12 @@ func GraphText(w io.Writer, paths []graph.Path, color bool) {
 		}
 	}
 	fmt.Fprintln(w)
+}
+
+func pathsNote(paths []graph.Path) string {
+	r := &Report{}
+	r.SetGraph(paths)
+	return r.PathsNote()
 }
 
 // StepsLabel is "1 step" / "N steps" (localized).

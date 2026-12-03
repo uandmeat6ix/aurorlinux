@@ -13,7 +13,7 @@ func TestWriteAI(t *testing.T) {
 		Findings: []engine.Finding{
 			{ID: "SSH-001", Title: "Root login", Severity: "high", Status: engine.Fail,
 				Evidence: []string{"/home/kali/.ssh/config: PermitRootLogin yes", "kali-rolling"},
-				Script: "set_sshd PermitRootLogin no"},
+				Script:   "set_sshd PermitRootLogin no"},
 			{ID: "WEB-001", Title: "nginx", Status: engine.Skip, Reason: "not applicable"},
 		}}
 	var b strings.Builder
